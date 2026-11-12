@@ -28,7 +28,7 @@ LoopMate 面向年轻职场人、应届毕业生及初级专业人士，帮助�
 
 ## 文档
 
-- [产品需求文档 PRD V1.0](docs/PRD/PRD-v1.0.md)
+- [产品需求文档 PRD V1.0](docs/PRD/PRD-v1.0.md)\n- [竞品研究（2026-11）](docs/research/competitor-analysis-2026-11.md)\n- [开源项目调研与复用策略](docs/research/open-source-project-review.md)\n- [数据库设计 v0.1](docs/architecture/database-design-v0.1.md)\n- [技术架构建议 v0.1](docs/architecture/technical-architecture-v0.1.md)
 
 ## 规划中的技术方向
 
