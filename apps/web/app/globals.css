@@ -1275,3 +1275,7 @@ details summary {
     width: 100%;
   }
 }
+.inbox-quote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

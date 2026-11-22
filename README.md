@@ -8,9 +8,9 @@ LoopMate 面向年轻职场人、应届毕业生及初级专业人士，帮助�
 
 ## 项目状态
 
-- 当前阶段：用户系统、项目、任务、真实工作台与成果档案 V1
+- 当前阶段：用户系统、项目、任务、真实工作台、成果档案 V1 与文本智能收件箱
 - 产品目标：规划完整的 V0–V3 产品能力，并采用模块化方式逐步实现
-- 当前优先级：验证真实用户工作流，完善基础权限和产品体验
+- 当前优先级：验证真实模型的提取质量，完善任务归档和证据定位
 - 仓库可见性：Private
 
 ## 核心产品模块（规划中）
@@ -36,7 +36,7 @@ LoopMate 面向年轻职场人、应届毕业生及初级专业人士，帮助�
 
 ## 技术栈与规划
 
-已使用 Next.js、React、TypeScript、FastAPI、SQLAlchemy、Alembic 与 PostgreSQL。Redis、对象存储和模型适配层属于后续规划。
+已使用 Next.js、React、TypeScript、FastAPI、SQLAlchemy、Alembic 与 PostgreSQL。文本收件箱通过服务端 Chat Completions 接口调用配置的模型。Redis 和对象存储属于后续规划。
 
 - 前端：Next.js、React、TypeScript
 - 后端：Python、FastAPI
@@ -85,3 +85,5 @@ LoopMate 处于分阶段开发中。PRD 描述的是完整规划；本轮实现�
 当前已实现注册、登录、退出、私人工作空间，项目管理与归档，任务管理、搜索和筛选，以及真实数据库工作台。成果档案 V1 支持 CRUD、多任务关联、人工确认与私有附件；AI Agent、复杂自动化和成长分析未实现。
 
 成果档案 V1：见 [实施说明](docs/achievements-v1-design.md)。
+
+文本收件箱支持保存原文、提示重复输入、提取带引文的建议、修改与逐条接受或拒绝。接受候选任务后可从任务详情回看原文。模型配置和运行方式见[本地开发](docs/local-development.md)，功能核对与验证范围见[开发进度](docs/progress-20261122.md)。

@@ -10,6 +10,7 @@ from app.core.security import check_csrf
 from app.api.auth import router as auth_router
 from app.api.projects import router as projects_router
 from app.api.tasks import router as tasks_router
+from app.api.inbox import router as inbox_router
 from app.api.dashboard import router as dashboard_router
 from app.api.achievements import router as achievements_router
 from fastapi.exceptions import RequestValidationError
@@ -37,5 +38,6 @@ app.include_router(router)
 app.include_router(auth_router)
 app.include_router(projects_router)
 app.include_router(tasks_router)
+app.include_router(inbox_router)
 app.include_router(dashboard_router)
 app.include_router(achievements_router)

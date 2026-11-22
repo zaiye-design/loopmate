@@ -18,7 +18,9 @@ type Event = {
 export function TaskDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const item = useResource<Task>("/api/tasks/" + id);
+  const item = useResource<Task & { source?: { id: string; quote: string } }>(
+    "/api/tasks/" + id,
+  );
   const events = useResource<Event[]>("/api/tasks/" + id + "/events");
   const [edit, setEdit] = useState(false);
   const [error, setError] = useState("");
@@ -122,6 +124,14 @@ export function TaskDetail() {
           )}
         </div>
         <h2>任务描述</h2>
+        {task.source && (
+          <aside>
+            <blockquote>{task.source.quote}</blockquote>
+            <Link className="text-link" href={"/inbox/" + task.source.id}>
+              查看收件箱原文
+            </Link>
+          </aside>
+        )}
         <p className="description">
           {task.description || "暂无描述，可通过编辑补充工作背景和完成标准。"}
         </p>

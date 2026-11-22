@@ -1,6 +1,6 @@
 # 实际数据库结构（第一阶段）
 
-Alembic head: f784ee6e3ca9
+第一阶段快照对应迁移 `f784ee6e3ca9`。后续结构见[成果档案 V1](achievements-v1-schema.md) 与[文本收件箱](progress-20261122.md)。当前迁移 head 为 `9d5f31a4c2eb`。
 
 ## alembic_version
 

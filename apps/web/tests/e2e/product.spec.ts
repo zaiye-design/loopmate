@@ -21,6 +21,21 @@ async function register(page: Page) {
   ).toBeVisible();
   return email;
 }
+test("收件箱保存原文、刷新与重复导入", async ({ page }) => {
+  await register(page);
+  await page.getByRole("link", { name: "智能收件箱" }).click();
+  const raw = "请在周五前交付周报，保留客户原文。";
+  await page.getByLabel("工作原文").fill(raw);
+  await page.getByRole("button", { name: "保存原文" }).click();
+  await expect(page.getByRole("heading", { name: "原文与审核" })).toBeVisible();
+  await expect(page.getByRole("paragraph").filter({ hasText: raw })).toHaveText(raw);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "提取建议" })).toBeVisible();
+  await page.getByRole("link", { name: "返回收件箱" }).click();
+  await page.getByLabel("工作原文").fill(raw);
+  await page.getByRole("button", { name: "保存原文" }).click();
+  await expect(page.getByRole("link", { name: "打开已有记录" })).toBeVisible();
+});
 test.afterAll(() => {
   if (emails.length) {
     const result = spawnSync(

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
+  Inbox,
   FolderKanban,
   ListTodo,
   Award,
@@ -16,6 +17,7 @@ import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 const links = [
   { href: "/dashboard", label: "工作台", icon: LayoutDashboard },
+  { href: "/inbox", label: "智能收件箱", icon: Inbox },
   { href: "/projects", label: "项目管理", icon: FolderKanban },
   { href: "/tasks", label: "任务管理", icon: ListTodo },
   { href: "/achievements", label: "成果档案", icon: Award },

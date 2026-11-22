@@ -4,6 +4,7 @@ from sqlalchemy import select, func, or_
 from sqlalchemy.exc import IntegrityError
 from app.core.permissions import Db, Current
 from app.models.work import Task, TaskEvent, utcnow
+from app.models import InboxCandidate, SourceItem
 from app.schemas.work import TaskInput, TaskUpdate, TaskStatus, Priority
 from app.services.work import owned, view, validate_update, validate_project, record_change
 
@@ -43,7 +44,11 @@ def create_task(body: TaskInput, db: Db, current: Current):
 
 @router.get('/{task_id}')
 def get_task(task_id: UUID, db: Db, current: Current):
-    return view(owned(db, Task, task_id, current.workspace_id))
+    result = view(owned(db, Task, task_id, current.workspace_id))
+    candidate = db.scalar(select(InboxCandidate).join(SourceItem).where(
+        InboxCandidate.task_id == task_id, SourceItem.workspace_id == current.workspace_id))
+    result['source'] = {'id': candidate.source_id, 'quote': candidate.quote} if candidate else None
+    return result
 
 
 @router.get('/{task_id}/events')

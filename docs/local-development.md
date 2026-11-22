@@ -47,3 +47,9 @@ npm run dev -- --hostname 127.0.0.1
 浏览器通过同源 /backend 代理访问 FastAPI；写请求包含 X-LoopMate-Request 和可信 Origin。登录 Cookie 为 HttpOnly、SameSite=Lax，7 天有效，退出即时撤销。无需 JWT 密钥。首次访问 /login 注册自己的账号。
 
 成果档案 V1：见 [实施说明](achievements-v1-design.md)。
+
+## 文本智能收件箱
+
+在后端目录运行 `python -m alembic upgrade head`。仅需保存原文时可以留空模型配置。启用提取时，在根目录本地 `.env` 设置 `AI_CHAT_URL`（完整 Chat Completions 地址）、`AI_MODEL` 和 `AI_API_KEY`，重启 API。服务端需要能够访问该地址，模型需要支持 JSON 对象输出。
+
+打开「智能收件箱」，粘贴并保存工作原文。点击「提取建议」后服务端才会把这段文本发送到配置的模型。引文校验失败可重试。核对并编辑建议后，点击「确认并创建任务」或「拒绝」。日期按原文保留，任务的正式截止时间可在任务详情设置。

@@ -3,6 +3,14 @@ export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
+  webServer:
+    process.env.E2E_START_WEB === "1"
+      ? {
+          command: "npm run start -- --hostname 127.0.0.1",
+          url: "http://127.0.0.1:3000",
+          reuseExistingServer: false,
+        }
+      : undefined,
   timeout: 90000,
   expect: { timeout: 15000 },
   reporter: [["list"], ["html", { open: "never" }]],

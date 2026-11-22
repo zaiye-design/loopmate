@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     postgres_host: str = '127.0.0.1'
     postgres_port: int = 5432
     cookie_secure: bool = False
+    ai_chat_url: str = 'https://api.deepseek.com/chat/completions'
+    ai_model: str = ''
+    ai_api_key: SecretStr | None = None
     upload_root: Path = Path(__file__).resolve().parents[4] / 'storage' / 'evidence'
     cors_origins: list[str] = ['http://localhost:3000', 'http://127.0.0.1:3000']
 
