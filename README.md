@@ -8,9 +8,9 @@ LoopMate 面向年轻职场人、应届毕业生及初级专业人士，帮助�
 
 ## 项目状态
 
-- 当前阶段：产品定义与技术调研
+- 当前阶段：用户系统、项目、任务、真实工作台与成果档案 V1
 - 产品目标：规划完整的 V0–V3 产品能力，并采用模块化方式逐步实现
-- 当前优先级：验证核心用户需求、完成竞品研究、确定数据模型与技术架构
+- 当前优先级：验证真实用户工作流，完善基础权限和产品体验
 - 仓库可见性：Private
 
 ## 核心产品模块（规划中）
@@ -28,11 +28,15 @@ LoopMate 面向年轻职场人、应届毕业生及初级专业人士，帮助�
 
 ## 文档
 
-- [产品需求文档 PRD V1.0](docs/PRD/PRD-v1.0.md)\n- [竞品研究（2026-11）](docs/research/competitor-analysis-2026-11.md)\n- [开源项目调研与复用策略](docs/research/open-source-project-review.md)\n- [数据库设计 v0.1](docs/architecture/database-design-v0.1.md)\n- [技术架构建议 v0.1](docs/architecture/technical-architecture-v0.1.md)
+- [产品需求文档 PRD V1.0](docs/PRD/PRD-v1.0.md)
+- [竞品研究（2026-11）](docs/research/competitor-analysis-2026-11.md)
+- [开源项目调研与复用策略](docs/research/open-source-project-review.md)
+- [数据库设计 v0.1](docs/architecture/database-design-v0.1.md)
+- [技术架构建议 v0.1](docs/architecture/technical-architecture-v0.1.md)
 
-## 规划中的技术方向
+## 技术栈与规划
 
-技术选型尚待验证，当前候选方向：
+已使用 Next.js、React、TypeScript、FastAPI、SQLAlchemy、Alembic 与 PostgreSQL。Redis、对象存储和模型适配层属于后续规划。
 
 - 前端：Next.js、React、TypeScript
 - 后端：Python、FastAPI
@@ -56,13 +60,28 @@ LoopMate 面向年轻职场人、应届毕业生及初级专业人士，帮助�
 
 ```text
 loopmate/
-├── README.md
+├── apps/web/                 # Next.js 页面、组件、features 与 Playwright 测试
+├── services/api/             # FastAPI、SQLAlchemy、Alembic 与 pytest
+├── docs/
+│   ├── PRD/
+│   ├── architecture/
+│   ├── research/
+│   ├── local-development.md
+│   └── phase-one-review.md
+├── docker-compose.yml
+├── .env.example
 ├── .gitignore
-└── docs/
-    └── PRD/
-        └── PRD-v1.0.md
+└── README.md
 ```
 
 ## 免责声明
 
-LoopMate 当前处于规划阶段。仓库中的功能描述属于产品设计，不应被理解为已经交付或验证的能力。
+LoopMate 处于分阶段开发中。PRD 描述的是完整规划；本轮实现范围与限制以交付报告和测试结果为准。
+
+## 本地运行与实现范围
+
+参见 [本地开发](docs/local-development.md)、[实施前审查与设计约定](docs/phase-one-review.md)。
+
+当前已实现注册、登录、退出、私人工作空间，项目管理与归档，任务管理、搜索和筛选，以及真实数据库工作台。成果档案 V1 支持 CRUD、多任务关联、人工确认与私有附件；AI Agent、复杂自动化和成长分析未实现。
+
+成果档案 V1：见 [实施说明](docs/achievements-v1-design.md)。

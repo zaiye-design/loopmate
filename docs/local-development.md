@@ -1,0 +1,49 @@
+# 本地开发
+
+原有产品与架构文档保持不变。当前包含用户认证、私人工作空间、项目与任务管理、真实工作台，成果档案支持 CRUD、多任务关联与私有附件。
+
+## 启动
+
+首次使用复制根目录 `.env.example` 为 `.env` 并设置独立密码；复制 `apps/web/.env.example` 为 `.env.local`。不要提交这些本地文件。当前电脑已配置。
+
+数据库（根目录）：
+```powershell
+cd D:\Projects\loopmate
+docker compose up -d --wait
+```
+后端（独立终端）：
+```powershell
+conda activate loopmate
+cd D:\Projects\loopmate\services\api
+python -m pip install -r requirements-lock.txt
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
+```
+前端（独立终端）：
+```powershell
+cd D:\Projects\loopmate\apps\web
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
+浏览器 http://localhost:3000；API http://localhost:8001/docs。
+
+## 验证
+
+后端目录：`python -m pytest -q`、`python -m alembic check`。
+前端目录：`npm run lint`、`npm run build`。
+工作台“重新检查”分别请求 API 与数据库；失败显示真实错误。断库测试可在根目录 `docker compose stop postgres`，检查后务必 `docker compose up -d --wait`。
+
+## 持久化与安全
+
+数据库端口仅绑定 127.0.0.1:5432；命名卷 loopmate_postgres_data 持久化数据。`docker compose stop` 保留数据。不要使用 `down -v`，它会删除数据卷。修改 .env 中密码不会自动修改已初始化数据库用户密码。
+
+当前已实现服务端认证和工作空间权限。开发服务仅绑定本机；正式部署前需 HTTPS、COOKIE_SECURE=true、共享限流、邮箱验证和密码找回。设计落地约定见 phase-one-review.md。
+
+
+## 浏览器测试
+
+前后端及数据库运行后，在 apps/web 执行 `npx playwright test`。使用本机 Edge 无头运行，不需要重装浏览器。测试只删除本次创建的 e2e-* @loopmate.test 账号；后端 pytest 使用真实 PostgreSQL 外层事务回滚。
+
+浏览器通过同源 /backend 代理访问 FastAPI；写请求包含 X-LoopMate-Request 和可信 Origin。登录 Cookie 为 HttpOnly、SameSite=Lax，7 天有效，退出即时撤销。无需 JWT 密钥。首次访问 /login 注册自己的账号。
+
+成果档案 V1：见 [实施说明](achievements-v1-design.md)。
