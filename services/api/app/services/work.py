@@ -37,8 +37,9 @@ def validate_project(db, project_id, current, original_id=None):
             raise HTTPException(409, '已归档项目不能接收新任务')
 
 
-def record_change(db, current, row, action, before=None):
-    after = None if action == 'delete' else view(row)
+def record_change(db, current, row, action, before=None, *, after=None):
+    if after is None and action != 'delete':
+        after = view(row)
     db.add(AuditLog(workspace_id=current.workspace_id, actor_id=current.profile.id, action=action,
                     target_type=row.__tablename__, target_id=row.id, before_json=before, after_json=after))
     if isinstance(row, Task) and action != 'delete':

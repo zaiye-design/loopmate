@@ -15,7 +15,7 @@ test.afterAll(() => {
   }
 });
 test("成果 STAR、多任务关联、四类证据上传下载、刷新持久化与状态流转", async ({
-  page,
+  page, playwright, baseURL,
 }, info) => {
   test.setTimeout(150000);
   const requests: { method: string; path: string; status: number }[] = [];
@@ -120,9 +120,34 @@ test("成果 STAR、多任务关联、四类证据上传下载、刷新持久化
   await expect(page.getByRole("heading", { name: "新用户体验研究与建议" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "新用户体验研究与建议" })).toBeVisible();
+  const url = "/backend/api/achievements/" + aid;
+  const other = await playwright.request.newContext({
+    baseURL, storageState: await page.context().storageState(), extraHTTPHeaders: headers,
+  });
+  try {
+    const results = await Promise.all([
+      other.patch(url, { data: { description: "另一客户端补充的说明" } }),
+      page.request.patch(url, { headers, data: { impact_summary: "并发补充的影响" } }),
+    ]);
+    expect(results.map(r => r.status())).toEqual([200, 200]);
+  } finally {
+    await other.dispose();
+  }
+  const statusPayloads: unknown[] = [];
+  page.on("request", request => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname === url)
+      statusPayloads.push(request.postDataJSON());
+  });
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "确认成果", exact: true }).click();
   await expect(page.locator(".badge.confirmed")).toBeVisible();
+  const confirmed = await (await page.request.get(url)).json();
+  expect(confirmed.description).toBe("另一客户端补充的说明");
+  expect(confirmed.impact_summary).toBe("并发补充的影响");
+  expect(confirmed.confirmed_at).toBeTruthy();
+  const lastConfirmation = page.locator(".detail-meta > div").filter({ hasText: "最近一次确认" });
+  const confirmationText = await lastConfirmation.innerText();
+  expect(confirmationText).not.toContain("暂无确认记录");
   await page.screenshot({
     path: info.outputPath("achievement-detail.png"),
     fullPage: true,
@@ -160,6 +185,7 @@ test("成果 STAR、多任务关联、四类证据上传下载、刷新持久化
   await expect(page.locator(".badge.archived")).toBeVisible();
   await page.reload();
   await expect(page.locator(".badge.archived")).toBeVisible();
+  await expect(lastConfirmation).toHaveText(confirmationText, { useInnerText: true });
   const dash = await (await page.request.get("/backend/api/dashboard")).json();
   expect(dash.achievements).toHaveLength(0);
   await page.goto("/dashboard");
@@ -170,6 +196,11 @@ test("成果 STAR、多任务关联、四类证据上传下载、刷新持久化
   await expect(page.locator(".badge.draft")).toBeVisible();
   await page.reload();
   await expect(page.locator(".badge.draft")).toBeVisible();
+  await expect(lastConfirmation).toHaveText(confirmationText, { useInnerText: true });
+  const restored = await (await page.request.get(url)).json();
+  expect(restored.confirmed_at).toBe(confirmed.confirmed_at);
+  expect(restored.confirmed_by).toBe(confirmed.confirmed_by);
+  expect(statusPayloads).toEqual([{ status: "confirmed" }, { status: "archived" }, { status: "draft" }]);
   for (const file of files) {
     page.once("dialog", (d) => d.accept());
     await page.locator(".evidence-row").filter({ hasText: file }).getByRole("button", { name: "删除附件" }).click();

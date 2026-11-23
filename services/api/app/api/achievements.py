@@ -7,7 +7,7 @@ from sqlalchemy import select, func, or_
 from app.core.permissions import Db, Current
 from app.models.work import Achievement
 from app.models.evidence import AchievementTask, AchievementSkill, Skill, Artifact, AchievementEvidence
-from app.schemas.achievement import AchievementInput
+from app.schemas.achievement import AchievementInput, AchievementUpdate
 from app.services.achievement import achievement_view, apply_input, attachments
 from app.services.work import owned, view, record_change
 from app.services.files import MAX_BYTES, validate_file, storage_path
@@ -35,8 +35,8 @@ def listing(db:Db,current:Current,q:str=Query('',max_length=200),status:str|None
 def create(body:AchievementInput,db:Db,current:Current):
     row=Achievement(workspace_id=current.workspace_id,title=body.title,status='draft')
     db.add(row)
-    apply_input(db,current,row,body)
-    record_change(db,current,row,'create')
+    apply_input(db,current,row,body.model_dump())
+    record_change(db,current,row,'create',after=achievement_view(db,row))
     db.commit()
     return achievement_view(db,row,True)
 
@@ -45,11 +45,17 @@ def detail(aid:UUID,db:Db,current:Current):
     return achievement_view(db,owned(db,Achievement,aid,current.workspace_id),True)
 
 @router.patch('/{aid}')
-def update(aid:UUID,body:AchievementInput,db:Db,current:Current):
-    row=owned(db,Achievement,aid,current.workspace_id)
+def update(aid:UUID,body:AchievementUpdate,db:Db,current:Current):
+    row = db.scalar(select(Achievement).where(
+        Achievement.id == aid, Achievement.workspace_id == current.workspace_id).with_for_update())
+    if row is None:
+        raise HTTPException(404, '记录不存在或无权访问')
+    fields = body.model_dump(exclude_unset=True)
+    if not fields:
+        return achievement_view(db,row,True)
     before=achievement_view(db,row)
-    apply_input(db,current,row,body)
-    record_change(db,current,row,'update',before)
+    apply_input(db,current,row,fields)
+    record_change(db,current,row,'update',before,after=achievement_view(db,row))
     db.commit()
     return achievement_view(db,row,True)
 
