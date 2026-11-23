@@ -27,6 +27,28 @@ npm run dev -- --hostname 127.0.0.1
 ```
 浏览器 http://localhost:3000；API http://localhost:8001/docs。
 
+## Python 依赖与工作台时区
+
+后端以 Python 3.12 为本地开发基线。`services/api/requirements.txt` 声明运行依赖，`requirements-dev.txt` 引入运行依赖并添加 pytest。日常安装使用包含两者的 `requirements-lock.txt`。
+
+修改直接依赖后，在独立的 Python 3.12 工具虚拟环境中激活环境，从 `services/api` 运行以下命令。保留现有锁文件作为版本偏好，复核生成的 diff。
+
+```powershell
+python -m pip install uv==0.8.22
+uv pip compile requirements-dev.txt --universal --python-version 3.12 --output-file requirements-lock.txt
+```
+
+在另一个全新 Python 3.12 虚拟环境中，从同一目录验证安装。以下时区测试无需连接数据库。
+
+```powershell
+python -m pip install -r requirements-lock.txt
+python -m pip check
+python -c "from zoneinfo import ZoneInfo; print(ZoneInfo('Asia/Shanghai'))"
+python -m pytest -q tests/test_dashboard_timezone.py
+```
+
+工作台按个人 IANA 时区的本地零点切换“今日”。Windows 缺少系统时区库时，Python 从运行依赖 `tzdata` 加载规则。若个人时区无法加载，工作台返回 HTTP 503 并提示检查时区名称及服务端安装。
+
 ## 验证
 
 后端目录：`python -m pytest -q`、`python -m alembic check`。
