@@ -41,7 +41,7 @@ test("成果 STAR、多任务关联、四类证据上传下载、刷新持久化
   await expect(page.getByRole("dialog", { name: "新建成果" })).toBeVisible();
   await page.getByRole("button", { name: "取消", exact: true }).click();
   const headers = {
-    Origin: "http://localhost:3000",
+    Origin: new URL("/", baseURL).origin,
     "X-LoopMate-Request": "1",
   };
   const pr = await page.request.post("/backend/api/projects", {

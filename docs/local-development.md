@@ -27,6 +27,22 @@ npm run dev -- --hostname 127.0.0.1
 ```
 浏览器 http://localhost:3000；API http://localhost:8001/docs。
 
+## 浏览器来源与写请求
+
+根目录 `.env.example` 中的 `CORS_ORIGINS` 是 JSON 字符串数组。默认允许 `http://localhost:3000` 和 `http://127.0.0.1:3000`。配置时填写浏览器地址栏的来源（协议、主机和非默认端口），省略路径和结尾斜杠。前端通过 `/backend` 代理时仍使用浏览器来源。
+
+环境变量会替换整个列表。需要第二个开发端口、IPv6 回环地址或局域网地址时，把实际使用的来源加入数组。以下 PowerShell 示例只影响当前终端及其子进程，请将局域网示例 IP 换成实际地址，并仅保留需要的条目。
+
+```powershell
+$env:CORS_ORIGINS = '["http://localhost:3000","http://127.0.0.1:3000","http://localhost:3001","http://[::1]:3000","http://192.168.1.20:3000"]'
+```
+
+修改环境变量或根目录 `.env` 后，在相应环境中重启 API 服务。白名单控制请求来源，监听地址和防火墙单独配置。本机开发可继续绑定 `127.0.0.1`。生产环境填入实际的 HTTPS 前端来源，例如 `["https://app.example.com"]`。
+
+若 API 启动时报 `error parsing value for field "cors_origins"`，请检查环境变量是否为带双引号的 JSON 数组。若报来源校验错误，请检查列表中是否包含通配符、路径或结尾斜杠。
+
+写请求必须同时提供精确匹配的 `Origin` 和 `X-LoopMate-Request: 1`，包括 curl 等非浏览器客户端。缺失、重复或不匹配时返回 HTTP 403。带自定义请求头的跨源写请求还须通过浏览器的 OPTIONS 预检。
+
 ## Python 依赖与工作台时区
 
 后端以 Python 3.12 为本地开发基线。`services/api/requirements.txt` 声明运行依赖，`requirements-dev.txt` 引入运行依赖并添加 pytest。日常安装使用包含两者的 `requirements-lock.txt`。

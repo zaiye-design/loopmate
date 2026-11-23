@@ -4,7 +4,7 @@ from sqlalchemy.exc import OperationalError
 from app.main import app
 from app.core.database import engine
 
-client = TestClient(app)
+client = TestClient(app, base_url=app.state.cors_origins[0])
 def test_liveness():
     assert client.get('/health').json() == {'status':'ok','service':'api'}
 def test_real_database():
@@ -19,8 +19,9 @@ def test_database_error_is_sanitized(monkeypatch):
     assert 'secret-should-not-leak' not in response.text
     assert response.json()['status'] == 'error'
 def test_cors():
-    response = client.get('/health', headers={'Origin':'http://localhost:3000'})
-    assert response.headers['access-control-allow-origin'] == 'http://localhost:3000'
+    origin = str(client.base_url).rstrip('/')
+    response = client.get('/health', headers={'Origin': origin})
+    assert response.headers['access-control-allow-origin'] == origin
     response = client.get('/health', headers={'Origin':'https://untrusted.example'})
     assert 'access-control-allow-origin' not in response.headers
 

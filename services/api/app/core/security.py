@@ -5,7 +5,6 @@ from collections import defaultdict, deque
 from threading import Lock
 from time import monotonic
 from fastapi import HTTPException, Request
-from app.core.config import get_settings
 
 COOKIE_NAME = 'loopmate_session'
 SESSION_SECONDS = 7 * 24 * 3600
@@ -28,9 +27,12 @@ def token_hash(token: str) -> str:
 
 
 def check_csrf(request: Request):
-    if request.method not in {'GET', 'HEAD', 'OPTIONS'}:
-        if request.headers.get('origin') not in get_settings().cors_origins or request.headers.get('x-loopmate-request') != '1':
-            raise HTTPException(403, '请求来源验证失败，请刷新页面后重试')
+    if request.method in {'GET', 'HEAD', 'OPTIONS'}:
+        return
+    origins = request.headers.getlist('origin')
+    if (len(origins) != 1 or origins[0] not in request.app.state.cors_origins
+            or request.headers.getlist('x-loopmate-request') != ['1']):
+        raise HTTPException(403, '请求来源验证失败，请刷新页面后重试')
 
 
 _attempts: dict[str, deque] = defaultdict(deque)

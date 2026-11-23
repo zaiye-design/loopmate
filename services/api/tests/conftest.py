@@ -23,7 +23,8 @@ def client(db):
         yield db
     app.dependency_overrides[get_db] = override
     _attempts.clear()
-    with TestClient(app, headers={'Origin': 'http://localhost:3000', 'X-LoopMate-Request': '1'}) as c:
+    with TestClient(app, base_url=app.state.cors_origins[0]) as c:
+        c.headers.update({'Origin': str(c.base_url).rstrip('/'), 'X-LoopMate-Request': '1'})
         yield c
     app.dependency_overrides.clear()
 

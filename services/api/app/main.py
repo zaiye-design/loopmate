@@ -15,29 +15,38 @@ from app.api.dashboard import router as dashboard_router
 from app.api.achievements import router as achievements_router
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
     engine.dispose()
-app = FastAPI(title='LoopMate API', lifespan=lifespan, dependencies=[Depends(check_csrf)])
-app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_credentials=True, allow_methods=['GET', 'POST', 'PATCH', 'DELETE'], allow_headers=['Content-Type', 'X-LoopMate-Request'])
 
-@app.middleware('http')
 async def private_responses(request, call_next):
     response = await call_next(request)
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
-app.add_exception_handler(SQLAlchemyError, database_error)
-app.add_exception_handler(Exception, internal_error)
 
-@app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
     return JSONResponse(status_code=422, content={'detail': [{'loc': list(e['loc']), 'msg': e['msg']} for e in exc.errors()]})
-app.include_router(router)
-app.include_router(auth_router)
-app.include_router(projects_router)
-app.include_router(tasks_router)
-app.include_router(inbox_router)
-app.include_router(dashboard_router)
-app.include_router(achievements_router)
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title='LoopMate API', lifespan=lifespan, dependencies=[Depends(check_csrf)])
+    origins = tuple(get_settings().cors_origins)
+    app.state.cors_origins = origins
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True,
+                       allow_methods=['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+                       allow_headers=['Content-Type', 'X-LoopMate-Request'])
+    app.middleware('http')(private_responses)
+    app.add_exception_handler(SQLAlchemyError, database_error)
+    app.add_exception_handler(Exception, internal_error)
+    app.add_exception_handler(RequestValidationError, validation_error)
+    for api_router in (router, auth_router, projects_router, tasks_router, inbox_router,
+                       dashboard_router, achievements_router):
+        app.include_router(api_router)
+    return app
+
+
+app = create_app()

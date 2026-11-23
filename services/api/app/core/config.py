@@ -1,6 +1,6 @@
 from pathlib import Path
 from functools import lru_cache
-from pydantic import SecretStr
+from pydantic import HttpUrl, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -17,6 +17,17 @@ class Settings(BaseSettings):
     ai_api_key: SecretStr | None = None
     upload_root: Path = Path(__file__).resolve().parents[4] / 'storage' / 'evidence'
     cors_origins: list[str] = ['http://localhost:3000', 'http://127.0.0.1:3000']
+
+    @field_validator('cors_origins')
+    @classmethod
+    def validate_origins(cls, origins):
+        for origin in origins:
+            url = HttpUrl(origin)
+            if (url.username is not None or url.password is not None or '*' in origin
+                    or url.path != '/' or url.query is not None or url.fragment is not None
+                    or str(url).removesuffix('/') != origin):
+                raise ValueError('CORS_ORIGINS 每项须为精确的 HTTP(S) 来源，例如 https://app.example.com')
+        return origins
 
     @property
     def database_url(self) -> URL:
