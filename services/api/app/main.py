@@ -3,6 +3,7 @@ from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 from app.api.health import router
+from app.api.growth import router as growth_router
 from app.core.config import get_settings
 from app.core.database import engine
 from app.core.errors import database_error, internal_error
@@ -45,7 +46,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(Exception, internal_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     for api_router in (router, auth_router, projects_router, tasks_router, inbox_router, inbox_v2_router,
-                       dashboard_router, achievements_router):
+                       dashboard_router, achievements_router, growth_router):
         app.include_router(api_router)
     return app
 

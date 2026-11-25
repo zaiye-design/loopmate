@@ -1,0 +1,49 @@
+{
+  "feedback": {
+    "raw": "这次复盘中，你能把访谈记录归纳为清晰的主题，并用原话说明每个主题。下次请为每个假设写出验证步骤。",
+    "response": {
+      "findings": [
+        {
+          "kind": "strength",
+          "skill": "访谈分析",
+          "category": "研究方法",
+          "conclusion": "能归纳访谈主题并以原话支持。",
+          "quote": "你能把访谈记录归纳为清晰的主题",
+          "suggestion": "把主题和引文整理为一份研究备忘录。"
+        },
+        {
+          "kind": "improvement",
+          "skill": "假设验证",
+          "category": "研究方法",
+          "conclusion": "需要补全验证步骤。",
+          "quote": "下次请为每个假设写出验证步骤",
+          "suggestion": "为每一条假设补充验证步骤和成功条件。"
+        }
+      ]
+    }
+  },
+  "report": {
+    "raw": "负责访谈分析，能从原始记录提炼主题。能够设计可复用的 SQL 查询。",
+    "response": {
+      "requirements": [
+        {
+          "requirement": "负责访谈分析，能从原始记录提炼主题",
+          "skill": "访谈分析",
+          "matched_skill": "访谈分析",
+          "evidence_keys": [
+            "F1",
+            "A1"
+          ],
+          "action": "用一份匿名访谈记录编写主题索引。"
+        },
+        {
+          "requirement": "能够设计可复用的 SQL 查询",
+          "skill": "SQL 查询",
+          "matched_skill": null,
+          "evidence_keys": [],
+          "action": "为两类数据问题编写 SQL 查询并列出预期结果。"
+        }
+      ]
+    }
+  }
+}
