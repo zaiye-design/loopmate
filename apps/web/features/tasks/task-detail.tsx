@@ -18,7 +18,7 @@ type Event = {
 export function TaskDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const item = useResource<Task & { source?: { id: string; quote: string } }>(
+  const item = useResource<Task & { source?: { id: string; quote: string; batch_id?: string; deadline_status?: string } }>(
     "/api/tasks/" + id,
   );
   const events = useResource<Event[]>("/api/tasks/" + id + "/events");
@@ -127,7 +127,8 @@ export function TaskDetail() {
         {task.source && (
           <aside>
             <blockquote>{task.source.quote}</blockquote>
-            <Link className="text-link" href={"/inbox/" + task.source.id}>
+            {task.source.deadline_status === "deferred" && <p>日期归属已确认，具体时刻待补充。</p>}
+            <Link className="text-link" href={"/inbox/" + task.source.id + (task.source.batch_id ? "?batch=" + task.source.batch_id : "")}>
               查看收件箱原文
             </Link>
           </aside>

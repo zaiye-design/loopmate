@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.core.permissions import Current, Db
-from app.models import SourceItem, Task, Workspace
+from app.models import ExtractionBatch, SourceItem, Task, Workspace
 from app.core.config import get_settings
 from app.models.inbox import InboxCandidate
 from app.models.work import AuditLog, utcnow
@@ -31,11 +31,13 @@ def sources(current):
     return select(SourceItem).where(SourceItem.workspace_id == current.workspace_id, SourceItem.source_type == 'text')
 
 
-def source(db, current, sid, lock=False):
+def source(db, current, sid, lock=False, *, for_review=False):
     query = sources(current).where(SourceItem.id == sid)
     row = db.scalar(query.with_for_update() if lock else query)
     if row is None:
         raise HTTPException(404, '原文不存在或无权访问')
+    if for_review and (row.source_protocol == 2 or db.scalar(select(ExtractionBatch.id).where(ExtractionBatch.source_id == sid).limit(1))):
+        raise HTTPException(409, 'protocol_mismatch')
     return row
 
 
@@ -82,7 +84,7 @@ def detail(sid: UUID, db: Db, current: Current):
 
 @router.post('/{sid}/extract')
 def run_extraction(sid: UUID, db: Db, current: Current):
-    row = source(db, current, sid, lock=True)
+    row = source(db, current, sid, lock=True, for_review=True)
     if row.processing_status == 'completed':
         return detail(sid, db, current)
     try:
@@ -103,7 +105,7 @@ def run_extraction(sid: UUID, db: Db, current: Current):
 
 @router.post('/{sid}/items/{cid}/review')
 def review(sid: UUID, cid: UUID, body: Decision, db: Db, current: Current):
-    source(db, current, sid)
+    source(db, current, sid, for_review=True)
     row = db.scalar(select(InboxCandidate).where(InboxCandidate.source_id == sid, InboxCandidate.id == cid).with_for_update())
     if row is None:
         raise HTTPException(404, '建议不存在')

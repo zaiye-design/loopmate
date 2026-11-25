@@ -92,7 +92,7 @@ function Review({ item, path }: { item: Item; path: string }) {
   );
 }
 
-export function InboxDetail() {
+export function LegacyInboxDetail() {
   const { id } = useParams<{ id: string }>();
   const path = "/api/inbox/" + id;
   const detail = useResource<Detail>(path);

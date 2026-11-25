@@ -11,6 +11,7 @@ from app.api.auth import router as auth_router
 from app.api.projects import router as projects_router
 from app.api.tasks import router as tasks_router
 from app.api.inbox import router as inbox_router
+from app.api.inbox_v2 import router as inbox_v2_router
 from app.api.dashboard import router as dashboard_router
 from app.api.achievements import router as achievements_router
 from fastapi.exceptions import RequestValidationError
@@ -43,7 +44,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(SQLAlchemyError, database_error)
     app.add_exception_handler(Exception, internal_error)
     app.add_exception_handler(RequestValidationError, validation_error)
-    for api_router in (router, auth_router, projects_router, tasks_router, inbox_router,
+    for api_router in (router, auth_router, projects_router, tasks_router, inbox_router, inbox_v2_router,
                        dashboard_router, achievements_router):
         app.include_router(api_router)
     return app

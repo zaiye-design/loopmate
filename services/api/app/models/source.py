@@ -14,6 +14,7 @@ class SourceItem(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey('workspaces.id'))
     source_type: Mapped[str] = mapped_column(Text)
+    source_protocol: Mapped[int] = mapped_column(server_default='1')
     title: Mapped[str] = mapped_column(Text)
     raw_text: Mapped[str | None] = mapped_column(Text)
     storage_path: Mapped[str | None] = mapped_column(Text)

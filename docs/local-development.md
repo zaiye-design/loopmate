@@ -4,24 +4,23 @@
 
 ## 启动
 
-首次使用复制根目录 `.env.example` 为 `.env` 并设置独立密码；复制 `apps/web/.env.example` 为 `.env.local`。不要提交这些本地文件。当前电脑已配置。
+首次使用复制根目录 `.env.example` 为 `.env` 并设置独立密码；复制 `apps/web/.env.example` 为 `.env.local`。不要提交这些本地文件。以下各终端均从仓库根目录打开。
 
 数据库（根目录）：
 ```powershell
-cd D:\Projects\loopmate
 docker compose up -d --wait
 ```
 后端（独立终端）：
 ```powershell
 conda activate loopmate
-cd D:\Projects\loopmate\services\api
+cd .\services\api
 python -m pip install -r requirements-lock.txt
 python -m alembic upgrade head
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 ```
 前端（独立终端）：
 ```powershell
-cd D:\Projects\loopmate\apps\web
+cd .\apps\web
 npm ci
 npm run dev -- --hostname 127.0.0.1
 ```
@@ -67,7 +66,7 @@ python -m pytest -q tests/test_dashboard_timezone.py
 
 ## 验证
 
-后端目录：`python -m pytest -q`、`python -m alembic check`。
+后端测试从独立终端运行。先核对专用测试库、角色、宿主端口和集群标识，并设置独立上传目录，再运行 `python -m pytest -q`、`python -m alembic check`。完整套件包含真实提交的并发用例。配置和分组命令见[项目 README](../README.md#测试)。
 前端目录：`npm run lint`、`npm run build`。
 工作台“重新检查”分别请求 API 与数据库；失败显示真实错误。断库测试可在根目录 `docker compose stop postgres`，检查后务必 `docker compose up -d --wait`。
 
@@ -80,7 +79,7 @@ python -m pytest -q tests/test_dashboard_timezone.py
 
 ## 浏览器测试
 
-前后端及数据库运行后，在 apps/web 执行 `npx playwright test`。使用本机 Edge 无头运行，不需要重装浏览器。测试只删除本次创建的 e2e-* @loopmate.test 账号；后端 pytest 使用真实 PostgreSQL 外层事务回滚。
+在隔离前后端与测试库运行后，从 apps/web 执行相应 Playwright spec。浏览器使用本机 Edge。V2 浏览器验收会在专用库保留虚构账号与演示数据。传统用例若使用清理子进程，须让该进程也继承同一套测试数据库配置。
 
 浏览器通过同源 /backend 代理访问 FastAPI；写请求包含 X-LoopMate-Request 和可信 Origin。登录 Cookie 为 HttpOnly、SameSite=Lax，7 天有效，退出即时撤销。无需 JWT 密钥。首次访问 /login 注册自己的账号。
 
