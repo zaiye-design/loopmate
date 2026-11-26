@@ -4,7 +4,7 @@ from sqlalchemy import select, func, or_
 from sqlalchemy.exc import IntegrityError
 from app.core.permissions import Db, Current
 from app.models.work import Task, TaskEvent, utcnow
-from app.models import InboxCandidate, SourceItem
+from app.models import GapReport, InboxCandidate, SourceItem
 from app.schemas.work import TaskInput, TaskUpdate, TaskStatus, Priority
 from app.services.work import owned, view, validate_update, validate_project, record_change
 
@@ -79,6 +79,14 @@ def edit_task(task_id: UUID, body: TaskUpdate, db: Db, current: Current):
 @router.delete('/{task_id}', status_code=204)
 def delete_task(task_id: UUID, db: Db, current: Current):
     row = owned(db, Task, task_id, current.workspace_id)
+    # Growth publishes a new task and its report reference in the same transaction.
+    reference = [{'task_id': str(task_id)}]
+    referenced = select(GapReport.id).where(
+        GapReport.workspace_id == current.workspace_id,
+        or_(GapReport.results.contains({'requirements': reference}), GapReport.results.contains(reference)),
+    ).exists()
+    if db.scalar(select(referenced)):
+        raise HTTPException(409, '该任务已关联成长报告，不能删除。可以将任务状态改为已取消，以保留历史记录。')
     record_change(db, current, row, 'delete', view(row))
     db.delete(row)
     try:

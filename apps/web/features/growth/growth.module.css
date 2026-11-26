@@ -1,0 +1,151 @@
+.tabs,
+.links,
+.actions,
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.tabs {
+  border-bottom: 1px solid #dce5e0;
+  margin-bottom: 24px;
+  gap: 24px;
+}
+.tabs a {
+  padding: 10px 0;
+  color: #54665b;
+  text-decoration: none;
+}
+.tabs a[aria-current="page"] {
+  color: #17633f;
+  border-bottom: 2px solid #23714c;
+  font-weight: 650;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.78fr) minmax(0, 2.2fr);
+  gap: 20px;
+  align-items: start;
+}
+.rail,
+.section {
+  padding: 23px;
+  background: white;
+  border: 1px solid #dce5df;
+  border-radius: 16px;
+  min-width: 0;
+}
+.rail h2,
+.section h2 {
+  font-size: 1.18rem;
+  margin: 0 0 16px;
+}
+.rail a {
+  display: block;
+  padding: 12px 0;
+  border-bottom: 1px solid #eef1ed;
+  color: #244b39;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.rail a[aria-current="true"] {
+  font-weight: 700;
+}
+.rail small,
+.section small {
+  color: #596c61;
+}
+.rail small {
+  display: block;
+  margin-top: 4px;
+}
+.stack {
+  display: grid;
+  gap: 16px;
+}
+.section label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.section input:not([type="checkbox"]),
+.section select,
+.section textarea {
+  width: 100%;
+  border: 1px solid #c8d6ce;
+  border-radius: 8px;
+  background: #fff;
+  padding: 9px 12px;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+}
+.section textarea {
+  min-height: 95px;
+  resize: vertical;
+}
+.section blockquote {
+  border-left: 3px solid #72a38c;
+  padding: 9px 14px;
+  margin: 10px 0;
+  background: #f1f6f2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.section p {
+  overflow-wrap: anywhere;
+}
+.section summary {
+  cursor: pointer;
+  color: #246447;
+  padding: 8px 0;
+}
+.section h3 {
+  font-size: 1.03rem;
+  margin: 8px 0;
+}
+.section a,
+.actions a {
+  color: #246447;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.meta {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: #46725b;
+}
+.tag {
+  padding: 4px 9px;
+  background: #ecf4ed;
+  border-radius: 6px;
+}
+.evidence > div,
+.item {
+  padding: 16px 0;
+  border-top: 1px solid #e0e8e2;
+}
+.error {
+  color: #9a3029;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 820px) {
+  .grid,
+  .two {
+    grid-template-columns: 1fr;
+  }
+  .rail {
+    max-height: 240px;
+    overflow: auto;
+  }
+  .section,
+  .rail {
+    padding: 16px;
+  }
+}
