@@ -30,7 +30,7 @@ def main():
         if tuple(identity) != (os.environ['LOOPMATE_TEST_CLUSTER'], os.environ['POSTGRES_DB'],
                                os.environ['POSTGRES_USER'], False):
             sys.exit('Database identity mismatch.')
-        if db.scalar(text('SELECT version_num FROM alembic_version')) != 'd39f0c4d812b':
+        if db.scalar(text('SELECT version_num FROM alembic_version')) not in ('d39f0c4d812b', 'a4d18c930b72'):
             sys.exit('Unexpected schema version.')
 
     cases = json.loads((api / 'tests/fixtures/inbox_v2_cases.json').read_text('utf8'))
@@ -50,6 +50,17 @@ def main():
         return json.dumps(responses[raw], ensure_ascii=False)
 
     extraction.extract_v2 = extract_fixture
+    if '--growth' in sys.argv[1:]:
+        examples = json.loads((api / 'tests/fixtures/growth_demo.json').read_text('utf8'))
+
+        def growth_fixture(raw, instructions):
+            data = json.loads(raw)
+            for key, field in [('feedback', '反馈原文'), ('report', '要求原文')]:
+                if data.get(field) == examples[key]['raw']:
+                    return json.dumps(examples[key]['response'], ensure_ascii=False)
+            raise HTTPException(502, '离线演示未配置此成长样本')
+
+        extraction.chat_json = growth_fixture
     uvicorn.run('app.main:app', host='127.0.0.1', port=8147, access_log=False)
 
 

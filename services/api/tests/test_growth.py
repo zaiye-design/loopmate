@@ -1,0 +1,214 @@
+import json
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from uuid import uuid4
+
+from app.api import growth as api
+from app.core.permissions import get_db
+from app.models import Finding, Task, TaskEvent
+from app.services import extraction
+from conftest import register
+
+ROOT = '/api/growth'
+QUOTE = '你梳理了访谈主题'
+RAW = '  导师反馈：你梳理了访谈主题。下次补齐验证步骤。  '
+OBS = {'kind': 'strength', 'skill': '用户研究', 'category': '研究', 'conclusion': '能归纳主题',
+       'quote': QUOTE, 'suggestion': '下次将访谈发现与录音时间点逐一对应。'}
+REQ = {'requirement': '能主持访谈', 'skill': '用户研究', 'matched_skill': '用户研究',
+       'evidence_keys': ['F1'],
+       'action': '完成一份访谈提纲并邀请同事试访。'}
+
+
+def post(c, path, body):
+    r = c.post(ROOT+path, json=body)
+    assert r.is_success, r.text
+    return r.json()
+
+
+def seed(c, mock):
+    register(c)
+    fb = post(c, '/feedback', {'title': '访谈复盘', 'kind': '导师评价', 'raw': RAW})
+    mock.setattr(extraction, 'chat_json', lambda *_: json.dumps({'findings': [OBS]}))
+    analyzed = post(c, '/feedback/'+fb['id']+'/analyze', {})
+    return fb['id'], analyzed['findings'][0]['id']
+
+
+def accept(c, oid):
+    return post(c, '/findings/'+oid+'/review', {'state': 'accepted'})['skill_id']
+
+
+def gap(c, mock, keys=('F1',)):
+    mock.setattr(extraction, 'chat_json', lambda *_: json.dumps({'requirements': [{**REQ,'evidence_keys':list(keys)}]}))
+    return post(c, '/reports', {'role': '研究员', 'mode': 'manual', 'source': REQ['requirement']})
+
+
+def test_feedback_preserves_source_and_review(client, monkeypatch):
+    fid, oid = seed(client, monkeypatch)
+    assert client.get(ROOT+'/skills').json() == []
+    assert client.get(ROOT+'/feedback').json()[0]['id'] == fid
+    assert client.get(ROOT+'/feedback/'+fid).json()['raw'] == RAW
+    assert post(client, '/feedback/'+fid+'/analyze', {})['findings'][0]['id'] == oid
+    path = '/findings/'+oid+'/review'
+    assert client.post(ROOT+path,json={'state':'accepted','edit':{**OBS,'quote':'非原文'}}).status_code == 422
+    sid = accept(client, oid)
+    assert accept(client, oid) == sid
+    evidence = client.get(ROOT+'/skills/'+sid).json()
+    assert evidence['feedback'][0]['quote'] == QUOTE
+    assert evidence['feedback'][0]['id'] == fid and evidence['history']
+    assert client.post(ROOT+path,json={'state':'rejected'}).status_code == 409
+
+
+def test_reject_and_manual_crud(client, monkeypatch):
+    _, oid = seed(client,monkeypatch)
+    post(client, '/findings/'+oid+'/review', {'state':'rejected'})
+    assert client.get(ROOT+'/skills').json() == []
+    skill = post(client, '/skills', {'name':'演示','description':'清楚表达'})
+    path = ROOT+'/skills/'+skill['id']
+    assert client.put(path,json={'name':'表达','category':'沟通'}).json()['name'] == '表达'
+    assert client.get(path).json()['status'] == 'insufficient'
+    assert client.delete(path).status_code == 204
+    assert client.get(path).status_code == 404
+
+
+@pytest.mark.parametrize('failure,status', [('json',502),('quote',502),('extra',502),('timeout',504)])
+def test_failed_feedback_is_retryable(client, db, monkeypatch, failure,status):
+    register(client)
+    fid = post(client,'/feedback',{'title':'记录','kind':'工作总结','raw':RAW})['id']
+    def fail(*args):
+        if failure == 'timeout':
+            raise HTTPException(504,'模型请求超时，可重试。')
+        if failure == 'json':
+            return '{'
+        invalid = {**OBS, **({'quote':'不存在'} if failure=='quote' else {'score':90})}
+        return json.dumps({'findings':[OBS,invalid]})
+    monkeypatch.setattr(extraction,'chat_json',fail)
+    assert client.post(ROOT+'/feedback/'+fid+'/analyze').status_code == status
+    assert db.scalar(select(func.count()).select_from(Finding)) == 0
+    assert client.get(ROOT+'/feedback/'+fid).json()['raw'] == RAW
+
+
+def test_achievement_evidence_and_role_snapshot(client,monkeypatch):
+    _, oid = seed(client,monkeypatch)
+    sid = accept(client,oid)
+    pid = client.post('/api/projects',json={'name':'访谈项目'}).json()['id']
+    tid = client.post('/api/tasks',json={'title':'试访','project_id':pid}).json()['id']
+    aid = client.post('/api/achievements',json={'title':'问题清单','status':'confirmed',
+                      'task_ids':[tid],'project_id':pid}).json()['id']
+    r = client.put(f'{ROOT}/skills/{sid}/achievements/{aid}')
+    assert r.status_code == 200, r.text
+    evidence = r.json()['achievements'][0]
+    assert evidence['project_id']==pid and evidence['tasks'][0]['id']==tid
+    report = gap(client,monkeypatch,('A1','F1'))
+    item = report['results'][0]
+    assert item['status']=='supported' and item['profile']['achievements'][0]['id']==aid
+    client.patch('/api/achievements/'+aid,json={'title':'新版清单'})
+    path = ROOT+'/reports/'+report['id']
+    assert client.get(path).json()['results'][0]['profile']['achievements'][0]['title']=='问题清单'
+    assert client.get(ROOT+'/reports').json()[0]['id']==report['id']
+    assert client.delete(ROOT+'/skills/'+sid).status_code==409
+
+
+@pytest.mark.parametrize('known,confirm,expected', [(False,False,'uncovered'),(True,False,'improving'),
+                                                    (True,True,'confirmed_gap')])
+def test_lack_of_evidence_is_not_lack_of_ability(client,monkeypatch,known,confirm,expected):
+    _, oid = seed(client,monkeypatch)
+    if known:
+        post(client,'/findings/'+oid+'/review',{'state':'accepted','confirmed_gap':confirm,
+             'edit':{**OBS,'kind':'improvement','quote':'下次补齐验证步骤'}})
+    monkeypatch.setattr(extraction,'chat_json',lambda *_:json.dumps({'requirements':[
+        {**REQ, 'matched_skill':'用户研究' if known else None, 'evidence_keys':['F1'] if known else []}]}))
+    r = post(client,'/reports',{'role':'分析师','mode':'jd','source':'要求：能主持访谈'})
+    assert r['results'][0]['status']==expected
+
+
+def test_scope(client,monkeypatch):
+    fid,oid=seed(client,monkeypatch)
+    sid=accept(client,oid)
+    report=gap(client,monkeypatch)
+    aid=client.post('/api/achievements',json={'title':'私有'}).json()['id']
+    tid=client.post('/api/tasks',json={'title':'私有'}).json()['id']
+    register(client,'other@example.test')
+    for path in ('/feedback/'+fid,'/skills/'+sid,'/reports/'+report['id']):
+        assert client.get(ROOT+path).status_code==404
+    mine=post(client,'/skills',{'name':'本人'})['id']
+    assert client.put(f'{ROOT}/skills/{mine}/achievements/{aid}').status_code==404
+    assert client.post(ROOT+'/feedback',json={'title':'记录','kind':'其他','raw':RAW,'task_id':tid}).status_code==404
+    assert client.post(ROOT+'/findings/'+oid+'/review',json={'state':'accepted'}).status_code==404
+    assert client.post(ROOT+'/reports/'+report['id']+'/requirements/0/task',json={'title':'任务'}).status_code==404
+
+
+def test_action_review_idempotence_and_rollback(client,db,monkeypatch):
+    _,oid=seed(client,monkeypatch)
+    sid=accept(client,oid)
+    report=gap(client,monkeypatch)
+    path='/reports/'+report['id']+'/requirements/0'
+    result=post(client,path+'/review',{'action':'试访并记录问题','skill_id':sid,'evidence_ids':[oid]})
+    assert result['results'][0]['original_match']['action']==REQ['action']
+    original=api.record_change
+    def fail(db,current,row,action,**kwargs):
+        if action=='confirm_action':
+            raise HTTPException(409,'模拟事务失败')
+        return original(db,current,row,action,**kwargs)
+    monkeypatch.setattr(api,'record_change',fail)
+    connection = db.connection()
+    def request_session():
+        with Session(bind=connection, join_transaction_mode='create_savepoint') as session:
+            yield session
+    monkeypatch.setitem(client.app.dependency_overrides, get_db, request_session)
+    assert client.post(ROOT+path+'/task',json={'title':'试访'}).status_code==409
+    assert db.scalar(select(func.count()).select_from(Task))==0
+    assert client.get(ROOT+'/reports/'+report['id']).json()['results'][0]['task_id'] is None
+    monkeypatch.setattr(api,'record_change',original)
+    one=post(client,path+'/task',{'title':'试访'})
+    assert post(client,path+'/task',{'title':'试访'})['id']==one['id']
+    assert db.scalar(select(func.count()).select_from(TaskEvent))==1
+
+
+def test_invented_or_incomplete_requirements_rejected(client,monkeypatch):
+    register(client)
+    monkeypatch.setattr(extraction,'chat_json',lambda *_:json.dumps({'requirements':[{**REQ,'matched_skill':None,'evidence_keys':[]}]}))
+    for source in ('无关的原文','能主持访谈\n会撰写报告'):
+        assert client.post(ROOT+'/reports',json={'role':'研究员','mode':'manual','source':source}).status_code==502
+    assert not client.get(ROOT+'/reports').json()
+
+
+def test_each_requirement_needs_its_own_evidence(client, monkeypatch):
+    _, oid = seed(client, monkeypatch)
+    sid = accept(client, oid)
+    source = '能主持访谈\n能验证研究假设'
+    def model(data, instructions):
+        catalog = json.loads(data)['能力与已审核证据']
+        assert len(catalog) == 1
+        evidence, = catalog[0]['evidence']
+        assert evidence['quote'] == QUOTE and RAW not in data
+        return json.dumps({'requirements': [REQ, {**REQ, 'requirement': '能验证研究假设', 'evidence_keys': []}]})
+    monkeypatch.setattr(extraction,'chat_json',model)
+    report = post(client, '/reports', {'role':'研究员','source':source,'mode':'manual'})
+    assert [r['status'] for r in report['results']] == ['supported','insufficient']
+    assert report['inventory'][0]['id'] == sid
+    path = ROOT+'/reports/'+report['id']+'/requirements/1/review'
+    assert client.post(path, json={'skill_id':sid,'action':'验证一个假设','evidence_ids':[str(uuid4())]}).status_code == 422
+    assert client.get(ROOT+'/reports/'+report['id']).json()['results'][1]['status'] == 'insufficient'
+
+
+def test_unknown_model_evidence_is_not_published(client, monkeypatch):
+    _, oid = seed(client,monkeypatch)
+    accept(client,oid)
+    monkeypatch.setattr(extraction,'chat_json',lambda *_:json.dumps({'requirements':[{**REQ,'evidence_keys':['A99']}]}))
+    assert client.post(ROOT+'/reports',json={'role':'分析师','mode':'jd','source':REQ['requirement']}).status_code==502
+    assert client.get(ROOT+'/reports').json()==[]
+
+
+def test_task_deletion_and_project_archive_preserve_original(client):
+    register(client)
+    pid = client.post('/api/projects',json={'name':'临时项目'}).json()['id']
+    tid = client.post('/api/tasks',json={'title':'记录访谈','project_id':pid}).json()['id']
+    row = post(client,'/feedback',{'kind':'项目复盘','title':'复盘','raw':RAW,'task_id':tid})
+    assert row['project_id'] == pid
+    assert client.delete('/api/tasks/'+tid).status_code == 204
+    assert client.delete('/api/projects/'+pid).json()['status'] == 'archived'
+    saved = client.get(ROOT+'/feedback/'+row['id']).json()
+    assert saved['raw']==RAW and saved['project_id'] == pid and saved['task_id'] is None

@@ -8,6 +8,7 @@ import {
   FolderKanban,
   ListTodo,
   Award,
+  Sprout,
   LogOut,
   ArrowUpRight,
   CircleDot,
@@ -21,6 +22,7 @@ const links = [
   { href: "/projects", label: "项目管理", icon: FolderKanban },
   { href: "/tasks", label: "任务管理", icon: ListTodo },
   { href: "/achievements", label: "成果档案", icon: Award },
+  { href: "/growth/feedback", label: "成长智能", icon: Sprout },
 ];
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, error, setUser, retry } = useAuth();
@@ -81,7 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={href}
               key={href}
               className={
-                path.startsWith(href) || (path === "/" && href === "/dashboard")
+                path.startsWith(href) || (path.startsWith("/growth/") && href === "/growth/feedback") || (path === "/" && href === "/dashboard")
                   ? "active"
                   : ""
               }
@@ -120,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="topbar">
           <span>
             我的空间 <span className="slash">/</span>{" "}
-            {links.find((l) => path.startsWith(l.href))?.label || "工作台"}
+            {path.startsWith("/growth/") ? "成长智能" : links.find((l) => path.startsWith(l.href))?.label || "工作台"}
           </span>
           <span className="private-badge">● 私人空间</span>
         </div>
