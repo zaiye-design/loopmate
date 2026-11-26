@@ -34,11 +34,11 @@ def locked(db, model, key, wid):
 
 @router.get('/options')
 def options(db: Db, current: Current):
-    def labels(model, column):
+    def labels(model, column, *filters):
         return [{'id': key, 'title': label} for key, label in db.execute(
-            select(model.id, column).where(model.workspace_id == current.workspace_id).order_by(column))]
+            select(model.id, column).where(model.workspace_id == current.workspace_id, *filters).order_by(column))]
     return {'projects': labels(Project, Project.name), 'tasks': labels(Task, Task.title),
-            'achievements': labels(Achievement, Achievement.title)}
+            'achievements': labels(Achievement, Achievement.title, Achievement.status == 'confirmed')}
 
 
 @router.post('/feedback', status_code=201)
@@ -177,6 +177,8 @@ def delete_skill(sid: UUID, db: Db, current: Current):
 def link_achievement(sid: UUID, aid: UUID, db: Db, current: Current):
     a = locked(db, Achievement, aid, current.workspace_id)
     skill = owned(db, Skill, sid, current.workspace_id)
+    if a.status != 'confirmed':
+        raise HTTPException(409, '只有已确认的成果可以关联为能力证据')
     before = achievement_view(db, a)
     if skill.name not in before['tags'] and len(before['tags']) >= 20:
         raise HTTPException(422, '每项成果最多关联 20 个能力标签')
@@ -285,6 +287,8 @@ def confirm_action(rid: UUID, index: int, body: Action, db: Db, current: Current
         if body.title != result['task_title']:
             raise HTTPException(409, '该建议已经建单')
         return view(owned(db, Task, UUID(result['task_id']), current.workspace_id))
+    if not result.get('reviewed_by'):
+        raise HTTPException(409, '请先完成能力匹配与建议审核')
     task = Task(workspace_id=current.workspace_id, created_by=current.profile.id, title=body.title,
                 description=f"目标岗位：{row.role}\n岗位要求：{result['requirement']}\n成长建议：{result['action']}")
     db.add(task)

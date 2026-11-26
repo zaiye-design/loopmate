@@ -135,9 +135,16 @@ test("反馈证据、能力画像、岗位对比及后续交付", async ({
     .filter({ hasText: "SQL" })
     .first();
   await expect(missing).toBeVisible();
+  await expect(missing.getByText("请先完成能力匹配与建议审核，保存后即可创建成长任务。")).toBeVisible();
+  await expect(missing.getByText("转为正式任务", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("gap.png"), fullPage: true });
+  await missing.getByText("审核能力匹配与建议", { exact: true }).click();
+  await missing.getByLabel("改进建议").fill("编写三条 SQL 并验证结果");
+  await missing.getByRole("button", { name: "保存审核结果" }).click();
+  await expect(missing.getByText("转为正式任务", { exact: true })).toBeVisible();
+  await page.reload();
   await missing.getByText("转为正式任务", { exact: true }).click();
-  await missing.getByLabel("成长任务标题").fill("编写三条 SQL 并验证结果");
+  await expect(missing.getByLabel("成长任务标题")).toHaveValue("编写三条 SQL 并验证结果");
   await missing.getByRole("button", { name: "确认创建任务" }).click();
   const formal = page
     .getByRole("link", { name: "查看已创建的成长任务" })

@@ -42,7 +42,7 @@ def profiles(db, wid, skill_id=None):
         return []
     bindings = db.execute(select(AchievementSkill.skill_id, Achievement).join(
         Achievement, Achievement.id == AchievementSkill.achievement_id).where(
-        AchievementSkill.workspace_id == wid, Achievement.workspace_id == wid,
+        AchievementSkill.workspace_id == wid, Achievement.workspace_id == wid, Achievement.status == 'confirmed',
         AchievementSkill.skill_id.in_(profiles_by_id)).order_by(Achievement.created_at.desc())).all()
     achievement_ids = {a.id for _, a in bindings}
     activities = {}

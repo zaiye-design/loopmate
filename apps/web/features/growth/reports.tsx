@@ -41,10 +41,17 @@ function Requirement({
   const [chosen, setChosen] = useState(row.profile?.id ?? ""),
     [action, setAction] = useState(row.action);
   const [title, setTitle] = useState(row.action.slice(0, 200));
-  const [selected, setSelected] = useState<string[]>([
+  const savedEvidence = [
     ...(row.profile?.feedback.map((f) => f.finding_id) ?? []),
     ...(row.profile?.achievements.map((a) => a.id) ?? []),
-  ]);
+  ];
+  const [selected, setSelected] = useState<string[]>(savedEvidence);
+  const reviewSaved =
+    row.reviewed_by &&
+    chosen === (row.profile?.id ?? "") &&
+    action === row.action &&
+    selected.length === savedEvidence.length &&
+    selected.every((id) => savedEvidence.includes(id));
   const profile = skills.find((p) => p.id === chosen);
   const choices = [
     ...(profile?.feedback.map((f) => ({
@@ -142,27 +149,31 @@ function Requirement({
               </Button>
             </div>
           </details>
-          <details>
-            <summary>转为正式任务</summary>
-            <div className={s.stack}>
-              <label>
-                成长任务标题
-                <input
-                  maxLength={200}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </label>
-              <div>
-                <Button
-                  disabled={busy || !title.trim()}
-                  onClick={() => write(url + "/task", { title }, refresh)}
-                >
-                  确认创建任务
-                </Button>
+          {reviewSaved ? (
+            <details>
+              <summary>转为正式任务</summary>
+              <div className={s.stack}>
+                <label>
+                  成长任务标题
+                  <input
+                    maxLength={200}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </label>
+                <div>
+                  <Button
+                    disabled={busy || !title.trim()}
+                    onClick={() => write(url + "/task", { title }, refresh)}
+                  >
+                    确认创建任务
+                  </Button>
+                </div>
               </div>
-            </div>
-          </details>
+            </details>
+          ) : (
+            <p>请先完成能力匹配与建议审核，保存后即可创建成长任务。</p>
+          )}
         </>
       )}
       <ErrorText message={error} />

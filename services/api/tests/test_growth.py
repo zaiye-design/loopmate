@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from app.api import growth as api
 from app.core.permissions import get_db
-from app.models import Finding, Task, TaskEvent
+from app.models import AchievementSkill, AuditLog, Finding, Task, TaskEvent
 from app.services import extraction
 from conftest import register
 
@@ -90,6 +90,40 @@ def test_failed_feedback_is_retryable(client, db, monkeypatch, failure,status):
     assert client.get(ROOT+'/feedback/'+fid).json()['raw'] == RAW
 
 
+@pytest.mark.parametrize('status', ['draft', 'archived', 'confirmed'])
+def test_only_confirmed_achievements_can_be_linked(client, db, status):
+    register(client)
+    sid = post(client, '/skills', {'name': '验证'})['id']
+    aid = client.post('/api/achievements', json={'title': '试验记录', 'status': status}).json()['id']
+    options = client.get(ROOT+'/options').json()['achievements']
+    response = client.put(f'{ROOT}/skills/{sid}/achievements/{aid}')
+    count = db.scalar(select(func.count()).select_from(AchievementSkill))
+    if status == 'confirmed':
+        assert options == [{'id': aid, 'title': '试验记录'}]
+        assert response.status_code == 200 and response.json()['achievements'][0]['id'] == aid
+        assert count == 1
+    else:
+        assert options == []
+        assert response.status_code == 409
+        assert response.json()['detail'] == '只有已确认的成果可以关联为能力证据'
+        assert count == 0
+
+
+def test_archiving_existing_evidence_preserves_tags_and_historical_report(client, monkeypatch):
+    _, oid = seed(client, monkeypatch)
+    sid = accept(client, oid)
+    aid = client.post('/api/achievements', json={'title': '试验记录', 'status': 'confirmed',
+                      'tags': ['用户研究']}).json()['id']
+    report = gap(client, monkeypatch, ('A1',))
+    archived = client.patch('/api/achievements/'+aid, json={'status': 'archived'})
+    assert archived.json()['tags'] == ['用户研究']
+    assert client.get(ROOT+'/skills/'+sid).json()['achievements'] == []
+    path = ROOT+'/reports/'+report['id']
+    assert client.get(path).json()['results'][0]['profile']['achievements'][0]['id'] == aid
+    assert client.post(path+'/requirements/0/review', json={'skill_id': sid, 'action': '核对资料',
+                       'evidence_ids': [aid]}).status_code == 422
+
+
 def test_achievement_evidence_and_role_snapshot(client,monkeypatch):
     _, oid = seed(client,monkeypatch)
     sid = accept(client,oid)
@@ -138,6 +172,35 @@ def test_scope(client,monkeypatch):
     assert client.post(ROOT+'/feedback',json={'title':'记录','kind':'其他','raw':RAW,'task_id':tid}).status_code==404
     assert client.post(ROOT+'/findings/'+oid+'/review',json={'state':'accepted'}).status_code==404
     assert client.post(ROOT+'/reports/'+report['id']+'/requirements/0/task',json={'title':'任务'}).status_code==404
+
+
+def test_task_creation_requires_review_of_that_requirement(client, db, monkeypatch):
+    register(client)
+    requirements = ['主持访谈', '验证需求']
+    proposals = [{**REQ, 'requirement': text, 'matched_skill': None, 'evidence_keys': []}
+                 for text in requirements]
+    monkeypatch.setattr(extraction, 'chat_json', lambda *_: json.dumps({'requirements': proposals}))
+    report = post(client, '/reports', {'role': '研究员', 'source': '\n'.join(requirements), 'mode': 'manual'})
+    path = '/reports/'+report['id']+'/requirements/'
+    post(client, path+'0/review', {'action': '完成试访', 'skill_id': None, 'evidence_ids': []})
+    body = {'title': '验证一个需求'}
+    audit_count = select(func.count()).select_from(AuditLog)
+    before = db.scalar(audit_count)
+    denied = client.post(ROOT+path+'1/task', json=body)
+    assert denied.status_code == 409 and denied.json()['detail'] == '请先完成能力匹配与建议审核'
+    assert db.scalar(audit_count) == before
+    assert db.scalar(select(func.count()).select_from(Task)) == 0
+    assert db.scalar(select(func.count()).select_from(TaskEvent)) == 0
+    assert client.get(ROOT+'/reports/'+report['id']).json()['results'][1]['task_id'] is None
+    post(client, path+'1/review', {'action': '记录验证结论', 'skill_id': None, 'evidence_ids': []})
+    reviewed = db.scalar(audit_count)
+    task = post(client, path+'1/task', body)
+    assert '记录验证结论' in task['description']
+    assert post(client, path+'1/task', body)['id'] == task['id']
+    assert db.scalar(audit_count) == reviewed + 2
+    assert db.scalar(select(func.count()).select_from(Task)) == 1
+    assert db.scalar(select(func.count()).select_from(TaskEvent)) == 1
+    assert client.get(ROOT+'/reports/'+report['id']).json()['results'][1]['task_id'] == task['id']
 
 
 def test_action_review_idempotence_and_rollback(client,db,monkeypatch):
