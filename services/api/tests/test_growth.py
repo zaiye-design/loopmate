@@ -4,11 +4,11 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.api import growth as api
 from app.core.permissions import get_db
-from app.models import AchievementSkill, AuditLog, Finding, Task, TaskEvent
+from app.models import AchievementSkill, AuditLog, Finding, GapReport, Task, TaskEvent
 from app.services import extraction
 from conftest import register
 
@@ -275,3 +275,74 @@ def test_task_deletion_and_project_archive_preserve_original(client):
     assert client.delete('/api/projects/'+pid).json()['status'] == 'archived'
     saved = client.get(ROOT+'/feedback/'+row['id']).json()
     assert saved['raw']==RAW and saved['project_id'] == pid and saved['task_id'] is None
+
+
+@pytest.fixture
+def reviewed_growth_requirement(client, monkeypatch):
+    _, oid = seed(client, monkeypatch)
+    sid = accept(client, oid)
+    report = gap(client, monkeypatch)
+    path = '/reports/'+report['id']+'/requirements/0'
+    post(client, path+'/review', {'skill_id': sid, 'action': '完成试访', 'evidence_ids': [oid]})
+    return report['id'], path+'/task'
+
+
+@pytest.mark.parametrize('legacy', [False, True], ids=['current-report', 'legacy-array'])
+def test_growth_task_delete_protects_reference(client, db, reviewed_growth_requirement, legacy):
+    rid, confirm = reviewed_growth_requirement
+    if legacy:
+        row = db.get(GapReport, UUID(rid))
+        row.results = row.results['requirements']
+        db.commit()
+    task = post(client, confirm, {'title': '完成试访'})
+    url = '/api/tasks/'+task['id']
+    report_url = ROOT+'/reports/'+rid
+    before = client.get(report_url).json()
+    assert before['results'][0]['task_id'] == task['id']
+    audit_count = select(func.count()).select_from(AuditLog)
+    before_count = db.scalar(audit_count)
+    events = client.get(url+'/events').json()
+    denied = client.delete(url)
+    assert denied.status_code == 409
+    assert denied.json()['detail'] == '该任务已关联成长报告，不能删除。可以将任务状态改为已取消，以保留历史记录。'
+    assert client.get(url).json()['id'] == task['id']
+    assert client.get(report_url).json() == before
+    assert db.scalar(audit_count) == before_count
+    assert client.get(url+'/events').json() == events
+
+    ordinary = client.post('/api/tasks', json={'title': task['title']}).json()
+    ordinary_url = '/api/tasks/'+ordinary['id']
+    assert client.delete(ordinary_url).status_code == 204
+    assert client.get(ordinary_url).status_code == 404
+
+
+def test_cancelled_growth_task_keeps_reference_and_replays(client, reviewed_growth_requirement):
+    rid, confirm = reviewed_growth_requirement
+    body = {'title': '完成试访'}
+    task = post(client, confirm, body)
+    url = '/api/tasks/'+task['id']
+    assert client.patch(url, json={'status': 'cancelled'}).status_code == 200
+    requirement = client.get(ROOT+'/reports/'+rid).json()['results'][0]
+    assert (requirement['task_id'], requirement['task_title']) == (task['id'], task['title'])
+    assert client.get('/api/tasks/'+requirement['task_id']).json()['status'] == 'cancelled'
+    replay = post(client, confirm, body)
+    assert (replay['id'], replay['status']) == (task['id'], 'cancelled')
+    assert client.get('/api/tasks').json()['total'] == 1
+    assert client.delete(url).status_code == 409
+
+
+def test_task_delete_ignores_foreign_reports_and_incidental_snapshot_ids(client, db):
+    foreign = register(client)
+    local = register(client, 'local@example.test')
+    tid = client.post('/api/tasks', json={'title': '普通任务'}).json()['id']
+    # Only requirements[*].task_id in the task's own workspace is a creation reference.
+    for owner, results in [
+        (foreign, {'requirements': [{'task_id': tid}]}),
+        (local, {'inventory': [{'task_id': tid}], 'requirements': [{'task_id': None, 'profile': {'task_id': tid}}]}),
+    ]:
+        db.add(GapReport(workspace_id=UUID(owner['workspace']['id']), created_by=UUID(owner['id']),
+                         role='研究员', source='主持访谈', mode='manual', results=results))
+    db.commit()
+    url = '/api/tasks/'+tid
+    assert client.delete(url).status_code == 204
+    assert client.get(url).status_code == 404

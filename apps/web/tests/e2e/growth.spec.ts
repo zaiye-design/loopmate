@@ -155,6 +155,14 @@ test("反馈证据、能力画像、岗位对比及后续交付", async ({
   await expect(
     page.getByRole("heading", { name: "编写三条 SQL 并验证结果" }),
   ).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "删除任务" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "该任务已关联成长报告，不能删除。可以将任务状态改为已取消，以保留历史记录。",
+  );
+  await expect(page).toHaveURL(new URL("/tasks/" + tid, baseURL!).href);
+  await page.getByRole("link", { name: "返回任务列表" }).click();
+  await expect(page.getByRole("link", { name: "编写三条 SQL 并验证结果" })).toHaveAttribute("href", "/tasks/" + tid);
   await seed("achievements", {
     title: "查询验证笔记",
     status: "confirmed",
