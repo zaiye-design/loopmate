@@ -18,7 +18,7 @@ const labels: Record<string, string> = {
 export function InboxList() {
   const router = useRouter();
   const [offset, setOffset] = useState(0);
-  const list = useResource<Entry[]>("/api/inbox?offset=" + offset);
+  const list = useResource<Entry[]>("/api/v2/inbox?offset=" + offset);
   const [raw, setRaw] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ export function InboxList() {
     setDuplicate("");
     try {
       const result = await api<{ id: string; duplicate: boolean }>(
-        "/api/inbox",
+        "/api/v2/inbox",
         { method: "POST", body: JSON.stringify({ raw_text: raw }) },
       );
       if (result.duplicate) setDuplicate(result.id);

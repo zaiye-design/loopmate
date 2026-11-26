@@ -16,23 +16,6 @@ import {
 import { Modal } from "@/components/shared/modal";
 import { AchievementForm } from "./achievement-form";
 import { AchievementRecord, states } from "./types";
-function inputOf(a: AchievementRecord, status: string) {
-  return {
-    title: a.title,
-    description: a.description,
-    project_id: a.project_id,
-    task_ids: a.task_ids,
-    tags: a.tags,
-    completed_at: a.completed_at,
-    achievement_type: a.achievement_type,
-    status,
-    situation: a.situation,
-    responsibility: a.responsibility,
-    action: a.action,
-    result: a.result,
-    impact_summary: a.impact_summary,
-  };
-}
 export function AchievementDetail() {
   const { id } = useParams<{ id: string }>(),
     router = useRouter();
@@ -58,7 +41,7 @@ export function AchievementDetail() {
     try {
       await api("/api/achievements/" + id, {
         method: "PATCH",
-        body: JSON.stringify(inputOf(a, status)),
+        body: JSON.stringify({ status }),
       });
       refresh();
     } catch (e) {
@@ -184,8 +167,8 @@ export function AchievementDetail() {
             )}
           </div>
           <div>
-            <small>用户确认时间</small>
-            {formatTime(a.confirmed_at)}
+            <small>最近一次确认</small>
+            {a.confirmed_at ? formatTime(a.confirmed_at) : "暂无确认记录"}
           </div>
           <div>
             <small>更新时间</small>

@@ -1,6 +1,6 @@
 # 实际数据库结构（第一阶段）
 
-第一阶段快照对应迁移 `f784ee6e3ca9`。后续结构见[成果档案 V1](achievements-v1-schema.md) 与[文本收件箱](progress-20261122.md)。当前迁移 head 为 `9d5f31a4c2eb`。
+第一阶段快照对应迁移 `f784ee6e3ca9`。后续结构见[成果档案 V1](achievements-v1-schema.md) 与[文本收件箱](progress-20261122.md)。V3 投递版迁移 head 为 `d39f0c4d812b`，当前关系见[V3 数据库 ER 图](delivery/v3/architecture.md#数据库关系)。
 
 ## alembic_version
 

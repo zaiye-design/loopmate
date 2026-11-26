@@ -48,6 +48,10 @@ def get_task(task_id: UUID, db: Db, current: Current):
     candidate = db.scalar(select(InboxCandidate).join(SourceItem).where(
         InboxCandidate.task_id == task_id, SourceItem.workspace_id == current.workspace_id))
     result['source'] = {'id': candidate.source_id, 'quote': candidate.quote} if candidate else None
+    if candidate is None:
+        result['source'] = db.scalar(select(TaskEvent.new_value['inbox_source']).where(
+            TaskEvent.task_id == task_id, TaskEvent.workspace_id == current.workspace_id,
+            TaskEvent.event_type == 'create', TaskEvent.new_value.has_key('inbox_source')))
     return result
 
 

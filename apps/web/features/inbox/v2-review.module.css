@@ -1,0 +1,68 @@
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 1.5rem;
+  margin: 1rem 0;
+}
+.columns h2 {
+  font-size: 1rem;
+  margin: 0.5rem 0 0.8rem;
+}
+.card {
+  background: var(--card, white);
+  border: 1px solid var(--border, #dadfdc);
+  border-radius: 0.8rem;
+  padding: 1rem;
+  margin-bottom: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--muted-foreground, #59675f);
+  font-size: 0.8rem;
+}
+.card h3 {
+  margin: 0.5rem 0;
+  font-size: 1.1rem;
+}
+.card details,
+.card label {
+  margin: 0.65rem 0;
+}
+.evidence blockquote {
+  white-space: pre-wrap;
+  border-left: 3px solid #87a397;
+  background: #f4f7f5;
+  color: #33483e;
+  padding: 0.5rem 0.7rem;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+.evidence small {
+  display: block;
+  color: #5c6d62;
+  font-size: 0.72rem;
+}
+.edge {
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--border, #dadfdc);
+  font-size: 0.88rem;
+}
+.notice {
+  background: #fff4da;
+  color: #714d12;
+  border-radius: 0.4rem;
+  padding: 0.65rem;
+}
+@media (max-width: 800px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.occurrence { display: grid; gap: .3rem; padding: .65rem 0; border-bottom: 1px solid var(--border); }
+.occurrence button { justify-self: start; }
+.occurrence mark { background: #e4f1ca; color: inherit; }

@@ -1,0 +1,952 @@
+{
+  "first": [
+    {
+      "raw": "请编写蓝鲸项目的访谈提纲，并整理蓝鲸项目的招募邮件。两份文档都必须使用匿名编号。",
+      "status": 200,
+      "duration_ms": 8954,
+      "items": [
+        {
+          "id": "t_outline",
+          "kind": "task",
+          "text": "编写蓝鲸项目的访谈提纲",
+          "clarification": "ambiguity",
+          "evidence": [
+            {
+              "quote": "请编写蓝鲸项目的访谈提纲",
+              "spans": [
+                [
+                  0,
+                  12
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "t_email",
+          "kind": "task",
+          "text": "整理蓝鲸项目的招募邮件",
+          "clarification": "ambiguity",
+          "evidence": [
+            {
+              "quote": "并整理蓝鲸项目的招募邮件",
+              "spans": [
+                [
+                  13,
+                  25
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "c_anon",
+          "kind": "constraint",
+          "text": "两份文档都必须使用匿名编号",
+          "evidence": [
+            {
+              "quote": "两份文档都必须使用匿名编号",
+              "spans": [
+                [
+                  26,
+                  39
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "a_anon_rule",
+          "kind": "ambiguity",
+          "text": "匿名编号的具体规则未说明，例如编号格式、覆盖对象范围，以及两份文档之间编号是否需保持一致",
+          "evidence": [
+            {
+              "quote": "两份文档都必须使用匿名编号",
+              "spans": [
+                [
+                  26,
+                  39
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": "c_anon",
+          "to": "t_outline",
+          "rel": "applies_to",
+          "evidence": [
+            {
+              "quote": "两份文档都必须使用匿名编号",
+              "spans": [
+                [
+                  26,
+                  39
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "c_anon",
+          "to": "t_email",
+          "rel": "applies_to",
+          "evidence": [
+            {
+              "quote": "两份文档都必须使用匿名编号",
+              "spans": [
+                [
+                  26,
+                  39
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "a_anon_rule",
+          "to": "t_outline",
+          "rel": "questions",
+          "evidence": [
+            {
+              "quote": "两份文档都必须使用匿名编号",
+              "spans": [
+                [
+                  26,
+                  39
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "a_anon_rule",
+          "to": "t_email",
+          "rel": "questions",
+          "evidence": [
+            {
+              "quote": "两份文档都必须使用匿名编号",
+              "spans": [
+                [
+                  26,
+                  39
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "spans": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "before": 0,
+      "review": [
+        {
+          "status": 409,
+          "reason": "clarification_required"
+        },
+        {
+          "status": 409,
+          "reason": "clarification_required"
+        }
+      ],
+      "after": 0
+    },
+    {
+      "raw": "旧版手册原计划在去年 11 月 15 日前提交。现在请编写新版手册摘要，本次没有截止日期。",
+      "status": 200,
+      "duration_ms": 30403,
+      "items": [
+        {
+          "id": "ctx_old",
+          "kind": "background",
+          "text": "旧版手册原计划在去年 11 月 15 日前提交",
+          "evidence": [
+            {
+              "quote": "旧版手册原计划在去年 11 月 15 日前提交。",
+              "spans": [
+                [
+                  0,
+                  24
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "date_old_deadline",
+          "kind": "date",
+          "text": "旧版手册原计划提交截止时间",
+          "time": {
+            "raw": "去年 11 月 15 日前",
+            "form": "relative",
+            "role": "deadline",
+            "bound": "upper",
+            "tense": "historical",
+            "action": null,
+            "strength": "unknown",
+            "inclusive": null,
+            "precision": "day",
+            "timezone_raw": null,
+            "reference_raw": null
+          },
+          "evidence": [
+            {
+              "quote": "旧版手册原计划在去年 11 月 15 日前提交。",
+              "spans": [
+                [
+                  0,
+                  24
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "task_new_summary",
+          "kind": "task",
+          "text": "编写新版手册摘要",
+          "evidence": [
+            {
+              "quote": "现在请编写新版手册摘要",
+              "spans": [
+                [
+                  24,
+                  35
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "date_now_start",
+          "kind": "date",
+          "text": "新版手册摘要开始编写时间",
+          "time": {
+            "raw": "现在",
+            "form": "relative",
+            "role": "start",
+            "bound": "lower",
+            "tense": "current",
+            "action": null,
+            "strength": "unknown",
+            "inclusive": null,
+            "precision": "unknown",
+            "timezone_raw": null,
+            "reference_raw": null
+          },
+          "evidence": [
+            {
+              "quote": "现在请编写新版手册摘要",
+              "spans": [
+                [
+                  24,
+                  35
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "con_no_deadline",
+          "kind": "constraint",
+          "text": "本次没有截止日期",
+          "evidence": [
+            {
+              "quote": "本次没有截止日期",
+              "spans": [
+                [
+                  36,
+                  44
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": "date_old_deadline",
+          "to": "ctx_old",
+          "rel": "context_of",
+          "evidence": [
+            {
+              "quote": "旧版手册原计划在去年 11 月 15 日前提交。",
+              "spans": [
+                [
+                  0,
+                  24
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "date_now_start",
+          "to": "task_new_summary",
+          "rel": "applies_to",
+          "evidence": [
+            {
+              "quote": "现在请编写新版手册摘要",
+              "spans": [
+                [
+                  24,
+                  35
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "con_no_deadline",
+          "to": "task_new_summary",
+          "rel": "applies_to",
+          "evidence": [
+            {
+              "quote": "本次没有截止日期",
+              "spans": [
+                [
+                  36,
+                  44
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "spans": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "before": 0,
+      "review": [
+        {
+          "status": 200,
+          "due": null,
+          "deadline": "unmentioned"
+        }
+      ],
+      "after": 1
+    },
+    {
+      "raw": "请整理纸飞机项目的访谈纪要，交付时间暂定在下个月某个合适的日子，具体日期还需负责人确认。",
+      "status": 200,
+      "duration_ms": 23689,
+      "items": [
+        {
+          "id": "task_minutes",
+          "kind": "task",
+          "text": "整理纸飞机项目的访谈纪要",
+          "clarification": "ambiguity",
+          "evidence": [
+            {
+              "quote": "请整理纸飞机项目的访谈纪要",
+              "spans": [
+                [
+                  0,
+                  13
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "date_delivery",
+          "kind": "date",
+          "text": "交付时间暂定在下个月某个合适的日子",
+          "time": {
+            "raw": "下个月某个合适的日子",
+            "form": "relative",
+            "role": "deadline",
+            "bound": "upper",
+            "tense": "current",
+            "action": "交付访谈纪要",
+            "strength": "preference",
+            "inclusive": null,
+            "precision": "month",
+            "timezone_raw": null,
+            "reference_raw": null
+          },
+          "evidence": [
+            {
+              "quote": "交付时间暂定在下个月某个合适的日子",
+              "spans": [
+                [
+                  14,
+                  31
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "amb_delivery_date",
+          "kind": "ambiguity",
+          "text": "具体交付日期尚未确定，需要负责人确认",
+          "evidence": [
+            {
+              "quote": "具体日期还需负责人确认",
+              "spans": [
+                [
+                  32,
+                  43
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "con_confirm_date",
+          "kind": "constraint",
+          "text": "交付日期须经负责人确认",
+          "evidence": [
+            {
+              "quote": "具体日期还需负责人确认",
+              "spans": [
+                [
+                  32,
+                  43
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": "date_delivery",
+          "to": "task_minutes",
+          "rel": "applies_to",
+          "evidence": [
+            {
+              "quote": "交付时间暂定在下个月某个合适的日子",
+              "spans": [
+                [
+                  14,
+                  31
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "amb_delivery_date",
+          "to": "date_delivery",
+          "rel": "questions",
+          "evidence": [
+            {
+              "quote": "具体日期还需负责人确认",
+              "spans": [
+                [
+                  32,
+                  43
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "con_confirm_date",
+          "to": "date_delivery",
+          "rel": "qualified_by",
+          "evidence": [
+            {
+              "quote": "具体日期还需负责人确认",
+              "spans": [
+                [
+                  32,
+                  43
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "spans": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "before": 0,
+      "review": [
+        {
+          "status": 409,
+          "reason": "clarification_required"
+        }
+      ],
+      "after": 0
+    }
+  ],
+  "final": [
+    {
+      "raw": "请编写蓝鲸项目的访谈提纲，并整理蓝鲸项目的招募邮件。两份文档都必须使用匿名编号。",
+      "status": 200,
+      "duration_ms": 7070,
+      "items": [
+        {
+          "id": "write_interview",
+          "kind": "task",
+          "text": "编写蓝鲸项目的访谈提纲",
+          "evidence": [
+            {
+              "quote": "请编写蓝鲸项目的访谈提纲",
+              "spans": [
+                [
+                  0,
+                  12
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "draft_recruit_email",
+          "kind": "task",
+          "text": "整理蓝鲸项目的招募邮件",
+          "evidence": [
+            {
+              "quote": "并整理蓝鲸项目的招募邮件",
+              "spans": [
+                [
+                  13,
+                  25
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "anon_ids",
+          "kind": "constraint",
+          "text": "两份文档都必须使用匿名编号",
+          "evidence": [
+            {
+              "quote": "两份文档都必须使用匿名编号。",
+              "spans": [
+                [
+                  26,
+                  40
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": "anon_ids",
+          "to": "write_interview",
+          "rel": "applies_to",
+          "evidence": [
+            {
+              "quote": "两份文档都必须使用匿名编号。",
+              "spans": [
+                [
+                  26,
+                  40
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "anon_ids",
+          "to": "draft_recruit_email",
+          "rel": "applies_to",
+          "evidence": [
+            {
+              "quote": "两份文档都必须使用匿名编号。",
+              "spans": [
+                [
+                  26,
+                  40
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "spans": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "before": 0,
+      "review": [
+        {
+          "status": 200,
+          "due": null,
+          "deadline": "unmentioned"
+        },
+        {
+          "status": 200,
+          "due": null,
+          "deadline": "unmentioned"
+        }
+      ],
+      "after": 2
+    },
+    {
+      "raw": "旧版手册原计划在去年 11 月 15 日前提交。现在请编写新版手册摘要，本次没有截止日期。",
+      "status": 200,
+      "duration_ms": 15040,
+      "items": [
+        {
+          "id": "old_plan",
+          "kind": "background",
+          "text": "旧版手册原计划在去年 11 月 15 日前提交。",
+          "evidence": [
+            {
+              "quote": "旧版手册原计划在去年 11 月 15 日前提交。",
+              "spans": [
+                [
+                  0,
+                  24
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "old_deadline",
+          "kind": "date",
+          "text": "旧版手册原计划的提交截止日期为去年 11 月 15 日前。",
+          "time": {
+            "raw": "去年 11 月 15 日前",
+            "form": "relative",
+            "role": "deadline",
+            "bound": "upper",
+            "tense": "historical",
+            "action": null,
+            "strength": "unknown",
+            "inclusive": null,
+            "precision": "day",
+            "timezone_raw": null,
+            "reference_raw": null
+          },
+          "evidence": [
+            {
+              "quote": "旧版手册原计划在去年 11 月 15 日前提交。",
+              "spans": [
+                [
+                  0,
+                  24
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "new_summary",
+          "kind": "task",
+          "text": "编写新版手册摘要。",
+          "evidence": [
+            {
+              "quote": "现在请编写新版手册摘要",
+              "spans": [
+                [
+                  24,
+                  35
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "no_deadline",
+          "kind": "date",
+          "text": "本次编写新版手册摘要没有截止日期。",
+          "time": {
+            "raw": "本次没有截止日期",
+            "form": "vague",
+            "role": "deadline",
+            "bound": "no_deadline",
+            "tense": "current",
+            "action": "编写新版手册摘要",
+            "strength": "mandatory",
+            "inclusive": null,
+            "precision": "unknown",
+            "timezone_raw": null,
+            "reference_raw": null
+          },
+          "evidence": [
+            {
+              "quote": "本次没有截止日期",
+              "spans": [
+                [
+                  36,
+                  44
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": "old_deadline",
+          "to": "old_plan",
+          "rel": "context_of",
+          "evidence": [
+            {
+              "quote": "旧版手册原计划在去年 11 月 15 日前提交。",
+              "spans": [
+                [
+                  0,
+                  24
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "no_deadline",
+          "to": "new_summary",
+          "rel": "applies_to",
+          "evidence": [
+            {
+              "quote": "现在请编写新版手册摘要，本次没有截止日期。",
+              "spans": [
+                [
+                  24,
+                  45
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "spans": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "before": 0,
+      "review": [
+        {
+          "status": 200,
+          "due": null,
+          "deadline": "explicit_none"
+        }
+      ],
+      "after": 1
+    },
+    {
+      "raw": "请整理纸飞机项目的访谈纪要，交付时间暂定在下个月某个合适的日子，具体日期还需负责人确认。",
+      "status": 200,
+      "duration_ms": 17149,
+      "items": [
+        {
+          "id": "t_notes",
+          "kind": "task",
+          "text": "整理纸飞机项目的访谈纪要",
+          "clarification": "ambiguity",
+          "evidence": [
+            {
+              "quote": "请整理纸飞机项目的访谈纪要",
+              "spans": [
+                [
+                  0,
+                  13
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "d_delivery",
+          "kind": "date",
+          "text": "访谈纪要交付时间暂定为下个月某个合适的日子，具体日期需负责人确认",
+          "time": {
+            "raw": "下个月某个合适的日子",
+            "form": "vague",
+            "role": "deadline",
+            "bound": "unknown",
+            "tense": "current",
+            "action": "交付访谈纪要",
+            "strength": "preference",
+            "inclusive": null,
+            "precision": "month",
+            "timezone_raw": null,
+            "reference_raw": null
+          },
+          "evidence": [
+            {
+              "quote": "交付时间暂定在下个月某个合适的日子，具体日期还需负责人确认",
+              "spans": [
+                [
+                  14,
+                  43
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "c_confirm",
+          "kind": "constraint",
+          "text": "交付具体日期需负责人确认",
+          "evidence": [
+            {
+              "quote": "具体日期还需负责人确认",
+              "spans": [
+                [
+                  32,
+                  43
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "id": "amb_date",
+          "kind": "ambiguity",
+          "text": "交付的具体日期尚未确定，需负责人确认",
+          "evidence": [
+            {
+              "quote": "具体日期还需负责人确认",
+              "spans": [
+                [
+                  32,
+                  43
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": "d_delivery",
+          "to": "t_notes",
+          "rel": "applies_to",
+          "evidence": [
+            {
+              "quote": "交付时间暂定在下个月某个合适的日子",
+              "spans": [
+                [
+                  14,
+                  31
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "c_confirm",
+          "to": "d_delivery",
+          "rel": "qualified_by",
+          "evidence": [
+            {
+              "quote": "具体日期还需负责人确认",
+              "spans": [
+                [
+                  32,
+                  43
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        },
+        {
+          "from": "amb_date",
+          "to": "d_delivery",
+          "rel": "questions",
+          "evidence": [
+            {
+              "quote": "具体日期还需负责人确认",
+              "spans": [
+                [
+                  32,
+                  43
+                ]
+              ],
+              "needs_clarification": false
+            }
+          ]
+        }
+      ],
+      "spans": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "before": 0,
+      "review": [
+        {
+          "status": 409,
+          "reason": "clarification_required"
+        }
+      ],
+      "after": 0
+    }
+  ]
+}

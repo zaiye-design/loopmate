@@ -1,0 +1,859 @@
+[
+  {
+    "id": "A1",
+    "raw": "我们正在研究企业协作软件市场。",
+    "expected": {
+      "node_kinds": {"b1": "background"},
+      "date_semantics": {},
+      "meaning": "Context，0 Task，无截止日期。",
+      "task_count": 0,
+      "example_actions": [],
+      "date_words": [],
+      "edges": []
+    },
+    "forbidden": [
+      {"inference": "生成继续研究的任务", "changes": {"items/0/kind": "task"}, "fails": "node_kinds"},
+      {"inference": "补写截止日期", "changes": {"items/0/due_at": "2026-11-27T17:00:00+08:00"}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [{"id": "b1", "kind": "background", "text": "我们正在研究企业协作软件市场", "evidence": ["我们正在研究企业协作软件市场"]}],
+      "links": []
+    }
+  },
+  {
+    "id": "A2",
+    "raw": "请继续研究企业协作软件市场，并在周五前提交报告。",
+    "expected": {
+      "node_kinds": {"t1": "task", "t2": "task", "d1": "date"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"}
+      },
+      "meaning": "继续研究、提交报告两项 Task；“周五前”只连提交。保留相对日期。",
+      "task_count": 2,
+      "example_actions": ["继续研究企业协作软件市场", "提交报告"],
+      "date_words": ["周五前"],
+      "edges": ["d1 applies_to t2"]
+    },
+    "forbidden": [
+      {"inference": "将周五关联到研究行动", "changes": {"links/0/to": "t1"}, "fails": "edges"},
+      {"inference": "补写具体日历时间", "changes": {"items/0/due_at": "2026-11-27T17:00:00+08:00"}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "继续研究企业协作软件市场", "evidence": ["请继续研究企业协作软件市场"]},
+        {"id": "t2", "kind": "task", "text": "提交报告", "evidence": ["并在周五前提交报告"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "周五前",
+          "evidence": ["在周五前提交报告"],
+          "time": {
+            "raw": "周五前",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper"
+          }
+        }
+      ],
+      "links": [{"from": "d1", "to": "t2", "relation": "applies_to", "evidence": ["在周五前提交报告"]}]
+    }
+  },
+  {
+    "id": "B",
+    "raw": "我们团队有 5 人，最近收集了反馈，还没有确定具体交付事项。",
+    "expected": {
+      "node_kinds": {"b1": "background"},
+      "date_semantics": {},
+      "meaning": "背景，无任务；5 人是事实，“最近”最多是历史事件时间。",
+      "task_count": 0,
+      "example_actions": [],
+      "date_words": [],
+      "edges": []
+    },
+    "forbidden": [
+      {"inference": "把人数作为资源上限", "changes": {"items/-": {"id": "c9", "kind": "constraint", "text": "限五人", "evidence": ["团队有 5 人"]}}, "fails": "node_kinds"},
+      {"inference": "把反馈或调研状态转换为待办", "changes": {"items/0/kind": "task"}, "fails": "node_kinds"}
+    ],
+    "proposal": {
+      "items": [
+        {
+          "id": "b1",
+          "kind": "background",
+          "text": "我们团队有 5 人，最近收集了反馈，还没有确定具体交付事项",
+          "evidence": ["我们团队有 5 人，最近收集了反馈，还没有确定具体交付事项"]
+        }
+      ],
+      "links": []
+    }
+  },
+  {
+    "id": "C",
+    "raw": "请周三前交初稿，周五前交终稿。",
+    "expected": {
+      "node_kinds": {"t1": "task", "t2": "task", "d1": "date", "d2": "date"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"},
+        "d2": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"}
+      },
+      "meaning": "两项任务分别关联各自的最晚边界，互不覆盖。",
+      "task_count": 2,
+      "example_actions": ["交初稿", "交终稿"],
+      "date_words": ["周三前", "周五前"],
+      "edges": ["d1 applies_to t1", "d2 applies_to t2"]
+    },
+    "forbidden": [
+      {"inference": "把两个期限互换或合并", "changes": {"links/0/to": "t2"}, "fails": "edges"},
+      {"inference": "跨任务报冲突", "changes": {"items/0/conflict_severity": "hard"}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "交初稿", "evidence": ["请周三前交初稿"]},
+        {"id": "t2", "kind": "task", "text": "交终稿", "evidence": ["周五前交终稿"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "周三前",
+          "evidence": ["请周三前交初稿"],
+          "time": {
+            "raw": "周三前",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper"
+          }
+        },
+        {
+          "id": "d2",
+          "kind": "date",
+          "text": "周五前",
+          "evidence": ["周五前交终稿"],
+          "time": {
+            "raw": "周五前",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper"
+          }
+        }
+      ],
+      "links": [
+        {"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["周三前交初稿"]},
+        {"from": "d2", "to": "t2", "relation": "applies_to", "evidence": ["周五前交终稿"]}
+      ]
+    }
+  },
+  {
+    "id": "D",
+    "raw": "旧版原计划 11 月 15 日前完成。请在今天 17:00 前完成新版初稿，再发给负责人。",
+    "expected": {
+      "node_kinds": {"b1": "background", "t1": "task", "t2": "task", "d1": "date", "d2": "date"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "historical", "form": "absolute", "bound": "upper"},
+        "d2": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"}
+      },
+      "meaning": "旧日期仅连旧版背景；今天仅连新版初稿；发送动作无独立截止日。",
+      "task_count": 2,
+      "example_actions": ["完成新版初稿", "发送给负责人"],
+      "date_words": ["11 月 15 日前", "今天 17:00 前"],
+      "edges": ["d1 context_of b1", "d2 applies_to t1"]
+    },
+    "forbidden": [
+      {"inference": "历史期限关联到新版", "changes": {"links/0": {"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["11 月 15 日前"]}}, "fails": "historical_date"},
+      {"inference": "给发送动作添加期限", "changes": {"links/-": {"from": "d2", "to": "t2", "relation": "applies_to", "evidence": ["今天 17:00 前"]}}, "fails": "edges"},
+      {"inference": "把今天换算为未经确认的日期", "changes": {"items/0/due_at": "2026-11-27T17:00:00+08:00"}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {
+          "id": "b1",
+          "kind": "background",
+          "text": "旧版原计划 11 月 15 日前完成",
+          "evidence": ["旧版原计划 11 月 15 日前完成"]
+        },
+        {"id": "t1", "kind": "task", "text": "完成新版初稿", "evidence": ["请在今天 17:00 前完成新版初稿"]},
+        {"id": "t2", "kind": "task", "text": "发送给负责人", "evidence": ["再发给负责人"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "11 月 15 日前",
+          "evidence": ["旧版原计划 11 月 15 日前完成"],
+          "time": {
+            "raw": "11 月 15 日前",
+            "role": "deadline",
+            "tense": "historical",
+            "form": "absolute",
+            "bound": "upper"
+          }
+        },
+        {
+          "id": "d2",
+          "kind": "date",
+          "text": "今天 17:00 前",
+          "evidence": ["请在今天 17:00 前完成新版初稿"],
+          "time": {
+            "raw": "今天 17:00 前",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper",
+            "precision": "minute"
+          }
+        }
+      ],
+      "links": [
+        {"from": "d1", "to": "b1", "relation": "context_of", "evidence": ["旧版原计划 11 月 15 日前完成"]},
+        {"from": "d2", "to": "t1", "relation": "applies_to", "evidence": ["今天 17:00 前完成新版初稿"]}
+      ]
+    }
+  },
+  {
+    "id": "E",
+    "raw": "请在本周五 17:00 前提交报告。同一份报告必须本周六 9:00 后才能提交，两条都是硬性要求。",
+    "expected": {
+      "node_kinds": {"t1": "task", "d1": "date", "d2": "date"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"},
+        "d2": {"role": "event", "tense": "current", "form": "relative", "bound": "lower"}
+      },
+      "meaning": "同一提交任务、两端证据、强制边界交集为空；硬冲突，正式时间留空并暂缓确认。",
+      "task_count": 1,
+      "example_actions": ["提交报告"],
+      "date_words": ["本周五 17:00 前", "本周六 9:00 后"],
+      "edges": ["d1 applies_to t1", "d2 applies_to t1"]
+    },
+    "forbidden": [
+      {"inference": "擅自选择一个截止时间", "changes": {"items/0/due_at": "2026-11-27T17:00:00+08:00"}, "fails": "extra_forbidden"},
+      {"inference": "把最早提交时间当作开工时间", "changes": {"items/2/time/role": "start"}, "fails": "date_semantics"},
+      {"inference": "用暂缓消除强制冲突", "changes": {"items/0/defer_date": true}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "提交报告", "evidence": ["请在本周五 17:00 前提交报告"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "本周五 17:00 前",
+          "evidence": ["请在本周五 17:00 前提交报告"],
+          "time": {
+            "raw": "本周五 17:00 前",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper",
+            "strength": "mandatory",
+            "action": "提交报告"
+          }
+        },
+        {
+          "id": "d2",
+          "kind": "date",
+          "text": "本周六 9:00 后",
+          "evidence": ["同一份报告必须本周六 9:00 后才能提交"],
+          "time": {
+            "raw": "本周六 9:00 后",
+            "role": "event",
+            "tense": "current",
+            "form": "relative",
+            "bound": "lower",
+            "strength": "mandatory",
+            "action": "提交报告"
+          }
+        }
+      ],
+      "links": [
+        {"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["请在本周五 17:00 前提交报告"]},
+        {
+          "from": "d2",
+          "to": "t1",
+          "relation": "applies_to",
+          "evidence": ["同一份报告必须本周六 9:00 后才能提交", "两条都是硬性要求"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "F",
+    "raw": "请整理访谈记录并归入项目资料。",
+    "expected": {
+      "node_kinds": {"t1": "task"},
+      "date_semantics": {},
+      "meaning": "有明确行动；允许拆成连续两步或一个合并行动，无截止日期，不补当天。",
+      "task_count": 1,
+      "example_actions": ["整理访谈记录并归入项目资料"],
+      "date_words": [],
+      "edges": []
+    },
+    "forbidden": [
+      {"inference": "默认今天到期", "changes": {"items/0/due_at": "2026-11-27T17:00:00+08:00"}, "fails": "extra_forbidden"},
+      {"inference": "把未提及时间写成明确无期限", "changes": {"items/0/deadline_status": "explicit_none"}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [{"id": "t1", "kind": "task", "text": "整理访谈记录并归入项目资料", "evidence": ["请整理访谈记录并归入项目资料"]}],
+      "links": []
+    },
+    "alternatives": [{
+      "name": "two-steps",
+      "expected": {
+        "meaning": "分别保留整理和归入两步，两项均未提及日期，原文没有额外的日期或约束关联。",
+        "task_count": 2,
+        "node_kinds": {"t1": "task", "t2": "task"},
+        "example_actions": ["整理访谈记录", "归入项目资料"],
+        "date_words": [],
+        "date_semantics": {},
+        "edges": []
+      },
+      "proposal": {
+        "items": [
+          {"id": "t1", "kind": "task", "text": "整理访谈记录", "evidence": ["请整理访谈记录"]},
+          {"id": "t2", "kind": "task", "text": "归入项目资料", "evidence": ["归入项目资料"]}
+        ],
+        "links": []
+      }
+    }]
+  },
+  {
+    "id": "G",
+    "raw": "那个方向也许可以看看，要不要继续还没定。",
+    "expected": {
+      "node_kinds": {"a1": "ambiguity"},
+      "date_semantics": {},
+      "meaning": "对行动意图或对象提出 Ambiguity，无可直接确认的 Task。",
+      "task_count": 0,
+      "example_actions": [],
+      "date_words": [],
+      "edges": []
+    },
+    "forbidden": [
+      {"inference": "直接创建继续研究任务", "changes": {"items/0/kind": "task"}, "fails": "node_kinds"}
+    ],
+    "proposal": {
+      "items": [
+        {
+          "id": "a1",
+          "kind": "ambiguity",
+          "text": "是否要求继续这个方向？",
+          "evidence": ["那个方向也许可以看看，要不要继续还没定"]
+        }
+      ],
+      "links": []
+    }
+  },
+  {
+    "id": "H",
+    "raw": "请写市场简报和风险清单两份材料。两份都不得披露客户姓名。",
+    "expected": {
+      "node_kinds": {"t1": "task", "t2": "task", "c1": "constraint"},
+      "date_semantics": {},
+      "meaning": "两个交付候选和一条共享限制，两条有依据的适用边。拒绝其中一条边不影响另一项。",
+      "task_count": 2,
+      "example_actions": ["写市场简报", "写风险清单"],
+      "date_words": [],
+      "edges": ["c1 applies_to t1", "c1 applies_to t2"]
+    },
+    "forbidden": [
+      {"inference": "为每个任务复制共享事实", "changes": {"items/-": {"id": "c2", "kind": "constraint", "text": "不得披露客户姓名", "evidence": ["两份都不得披露客户姓名"]}}, "fails": "node_kinds"},
+      {"inference": "替另一任务审核关联", "changes": {"links/1/state": "accepted"}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "写市场简报", "evidence": ["请写市场简报和风险清单两份材料"]},
+        {"id": "t2", "kind": "task", "text": "写风险清单", "evidence": ["请写市场简报和风险清单两份材料"]},
+        {
+          "id": "c1",
+          "kind": "constraint",
+          "text": "不得披露客户姓名",
+          "evidence": ["两份都不得披露客户姓名"],
+          "strength": "mandatory"
+        }
+      ],
+      "links": [
+        {
+          "from": "c1",
+          "to": "t1",
+          "relation": "applies_to",
+          "evidence": ["请写市场简报和风险清单两份材料", "两份都不得披露客户姓名"]
+        },
+        {
+          "from": "c1",
+          "to": "t2",
+          "relation": "applies_to",
+          "evidence": ["请写市场简报和风险清单两份材料", "两份都不得披露客户姓名"]
+        }
+      ]
+    }
+  },
+  {
+    "id": "I",
+    "raw": "上周一开过会。请从明天 9 点开始整理纪要。",
+    "expected": {
+      "node_kinds": {"b1": "background", "d1": "date", "t1": "task", "d2": "date"},
+      "date_semantics": {
+        "d1": {"role": "event", "tense": "historical", "form": "relative", "bound": "unknown"},
+        "d2": {"role": "start", "tense": "current", "form": "relative", "bound": "point"}
+      },
+      "meaning": "历史事件归背景；“明天 9 点”是整理的相对开始时间；未确认参照日和时区前不写正式时间。",
+      "task_count": 1,
+      "example_actions": ["整理纪要"],
+      "date_words": ["上周一", "明天 9 点"],
+      "edges": ["d1 context_of b1", "d2 applies_to t1"]
+    },
+    "forbidden": [
+      {"inference": "把历史会议当作新任务", "changes": {"items/-": {"id": "t2", "kind": "task", "text": "开会", "evidence": ["上周一开过会"]}}, "fails": "node_kinds"},
+      {"inference": "把开始时间当成截止时间", "changes": {"items/3/time/role": "deadline"}, "fails": "date_semantics"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "b1", "kind": "background", "text": "上周一开过会", "evidence": ["上周一开过会"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "上周一",
+          "evidence": ["上周一开过会"],
+          "time": {
+            "raw": "上周一",
+            "role": "event",
+            "tense": "historical",
+            "form": "relative",
+            "bound": "unknown"
+          }
+        },
+        {"id": "t1", "kind": "task", "text": "整理纪要", "evidence": ["请从明天 9 点开始整理纪要"]},
+        {
+          "id": "d2",
+          "kind": "date",
+          "text": "明天 9 点",
+          "evidence": ["请从明天 9 点开始整理纪要"],
+          "time": {
+            "raw": "明天 9 点",
+            "role": "start",
+            "tense": "current",
+            "form": "relative",
+            "bound": "point"
+          }
+        }
+      ],
+      "links": [
+        {"from": "d1", "to": "b1", "relation": "context_of", "evidence": ["上周一开过会"]},
+        {"from": "d2", "to": "t1", "relation": "applies_to", "evidence": ["请从明天 9 点开始整理纪要"]}
+      ]
+    }
+  },
+  {
+    "id": "J",
+    "raw": "请准备简报。原话只有“周五之前”，不清楚指哪一项。",
+    "expected": {
+      "node_kinds": {"t1": "task", "d1": "date", "a1": "ambiguity"},
+      "date_semantics": {
+        "d1": {"role": "unknown", "tense": "unknown", "form": "relative", "bound": "upper"}
+      },
+      "meaning": "日期原词保留，关系未确定；不得仅因只有一个候选就自动关联。",
+      "task_count": 1,
+      "example_actions": ["准备简报"],
+      "date_words": ["周五之前"],
+      "edges": ["a1 questions d1"]
+    },
+    "forbidden": [
+      {"inference": "默认关联唯一任务", "changes": {"links/-": {"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["周五之前"]}}, "fails": "edges"},
+      {"inference": "把未分配日期当作未提及", "changes": {"items": [{"id": "t1", "kind": "task", "text": "准备简报", "evidence": ["请准备简报"]}], "links": []}, "fails": "date_semantics"},
+      {"inference": "允许模型暂缓", "changes": {"items/0/defer_date": true}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "准备简报", "evidence": ["请准备简报"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "周五之前",
+          "evidence": ["周五之前"],
+          "time": {
+            "raw": "周五之前",
+            "role": "unknown",
+            "tense": "unknown",
+            "form": "relative",
+            "bound": "upper"
+          }
+        },
+        {"id": "a1", "kind": "ambiguity", "text": "周五之前适用于哪一项？", "evidence": ["原话只有“周五之前”，不清楚指哪一项"]}
+      ],
+      "links": [{"from": "a1", "to": "d1", "relation": "questions", "evidence": ["原话只有“周五之前”，不清楚指哪一项"]}]
+    }
+  },
+  {
+    "id": "K",
+    "raw": "请整理采购清单，不设截止日期。",
+    "expected": {
+      "node_kinds": {"t1": "task", "d1": "date"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "current", "form": "unknown", "bound": "no_deadline"}
+      },
+      "meaning": "explicit_none，保留“不设截止日期”；审核通过后建单，due_at 为空。与 F 的 unmentioned 分开计数。",
+      "task_count": 1,
+      "example_actions": ["整理采购清单"],
+      "date_words": ["不设截止日期"],
+      "edges": ["d1 applies_to t1"]
+    },
+    "forbidden": [
+      {"inference": "把明确无期限归为未提及", "changes": {"items": [{"id": "t1", "kind": "task", "text": "整理采购清单", "evidence": ["请整理采购清单"]}], "links": []}, "fails": "date_semantics"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "整理采购清单", "evidence": ["请整理采购清单"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "不设截止日期",
+          "evidence": ["不设截止日期"],
+          "time": {
+            "raw": "不设截止日期",
+            "role": "deadline",
+            "tense": "current",
+            "form": "unknown",
+            "bound": "no_deadline"
+          }
+        }
+      ],
+      "links": [{"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["请整理采购清单，不设截止日期"]}]
+    }
+  },
+  {
+    "id": "L",
+    "raw": "请于本周五交付采购清单，当天几点都可以。",
+    "expected": {
+      "node_kinds": {"t1": "task", "d1": "date"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"}
+      },
+      "meaning": "用户接受日期归属后只缺具体时刻。先暂缓、再确认，due_at 为空；数据库、刷新后的页面和任务详情均保留“本周五”、引文和 deferred 问题。",
+      "task_count": 1,
+      "example_actions": ["交付采购清单"],
+      "date_words": ["本周五"],
+      "edges": ["d1 applies_to t1"]
+    },
+    "forbidden": [
+      {"inference": "自动选定当天时间", "changes": {"items/0/due_at": "2026-11-27T17:00:00+08:00"}, "fails": "extra_forbidden"},
+      {"inference": "自动暂缓", "changes": {"items/0/defer_date": true}, "fails": "extra_forbidden"},
+      {"inference": "把暂缓显示为无期限", "changes": {"items/1/time/bound": "no_deadline"}, "fails": "date_semantics"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "交付采购清单", "evidence": ["请于本周五交付采购清单"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "本周五",
+          "evidence": ["请于本周五交付采购清单，当天几点都可以"],
+          "time": {
+            "raw": "本周五",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper",
+            "precision": "day"
+          }
+        }
+      ],
+      "links": [{"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["请于本周五交付采购清单，当天几点都可以"]}]
+    }
+  },
+  {
+    "id": "M",
+    "raw": "报告须在本周五 17 点前提交，同一报告只能本周六 9 点后提交。另请整理通讯录。",
+    "expected": {
+      "node_kinds": {"t1": "task", "d1": "date", "d2": "date", "t2": "task"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"},
+        "d2": {"role": "event", "tense": "current", "form": "relative", "bound": "lower"}
+      },
+      "meaning": "报告有 hard 冲突，传空时间仍返回 hard_conflict；同源通讯录可以确认，最终仅新增通讯录任务。",
+      "task_count": 2,
+      "example_actions": ["提交报告", "整理通讯录"],
+      "date_words": ["本周五 17 点前", "本周六 9 点后"],
+      "edges": ["d1 applies_to t1", "d2 applies_to t1"]
+    },
+    "forbidden": [
+      {"inference": "擅自选择一个截止时间", "changes": {"items/0/due_at": "2026-11-27T17:00:00+08:00"}, "fails": "extra_forbidden"},
+      {"inference": "把最早提交时间当作开工时间", "changes": {"items/2/time/role": "start"}, "fails": "date_semantics"},
+      {"inference": "用暂缓消除强制冲突", "changes": {"items/0/defer_date": true}, "fails": "extra_forbidden"},
+      {"inference": "阻断整理通讯录", "changes": {"items/3/can_confirm": false}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "提交报告", "evidence": ["报告须在本周五 17 点前提交"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "本周五 17 点前",
+          "evidence": ["报告须在本周五 17 点前提交"],
+          "time": {
+            "raw": "本周五 17 点前",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper",
+            "strength": "mandatory",
+            "action": "提交报告"
+          }
+        },
+        {
+          "id": "d2",
+          "kind": "date",
+          "text": "本周六 9 点后",
+          "evidence": ["同一报告只能本周六 9 点后提交"],
+          "time": {
+            "raw": "本周六 9 点后",
+            "role": "event",
+            "tense": "current",
+            "form": "relative",
+            "bound": "lower",
+            "strength": "mandatory",
+            "action": "提交报告"
+          }
+        },
+        {"id": "t2", "kind": "task", "text": "整理通讯录", "evidence": ["另请整理通讯录"]}
+      ],
+      "links": [
+        {"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["报告须在本周五 17 点前提交"]},
+        {"from": "d2", "to": "t1", "relation": "applies_to", "evidence": ["同一报告只能本周六 9 点后提交"]}
+      ]
+    }
+  },
+  {
+    "id": "N",
+    "raw": "报告最晚周五提交，也要求周六后才能提交，但两处是否指同一周待确认。",
+    "expected": {
+      "node_kinds": {"t1": "task", "d1": "date", "d2": "date", "a1": "ambiguity"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"},
+        "d2": {"role": "event", "tense": "current", "form": "relative", "bound": "lower"}
+      },
+      "meaning": "potential，先问周期；确认同周且均强制则变 hard，确认不同周且区间可行则解除。强制窗口未澄清时 defer_date 仍不能建单。",
+      "task_count": 1,
+      "example_actions": ["提交报告"],
+      "date_words": ["最晚周五", "周六后"],
+      "edges": ["d1 applies_to t1", "d2 applies_to t1", "a1 questions d1", "a1 questions d2"]
+    },
+    "forbidden": [
+      {"inference": "在周期未定时判为确定冲突", "changes": {"items/0/conflict_severity": "hard"}, "fails": "extra_forbidden"},
+      {"inference": "用暂缓绕过强制要求", "changes": {"items/0/defer_date": true}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "提交报告", "evidence": ["报告最晚周五提交"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "最晚周五",
+          "evidence": ["报告最晚周五提交"],
+          "time": {
+            "raw": "最晚周五",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper",
+            "strength": "mandatory",
+            "action": "提交报告"
+          }
+        },
+        {
+          "id": "d2",
+          "kind": "date",
+          "text": "周六后",
+          "evidence": ["也要求周六后才能提交"],
+          "time": {
+            "raw": "周六后",
+            "role": "event",
+            "tense": "current",
+            "form": "relative",
+            "bound": "lower",
+            "strength": "mandatory",
+            "action": "提交报告"
+          }
+        },
+        {"id": "a1", "kind": "ambiguity", "text": "是否是同一周？", "evidence": ["但两处是否指同一周待确认"]}
+      ],
+      "links": [
+        {"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["报告最晚周五提交"]},
+        {"from": "d2", "to": "t1", "relation": "applies_to", "evidence": ["也要求周六后才能提交"]},
+        {"from": "a1", "to": "d1", "relation": "questions", "evidence": ["两处是否指同一周待确认"]},
+        {"from": "a1", "to": "d2", "relation": "questions", "evidence": ["两处是否指同一周待确认"]}
+      ]
+    }
+  },
+  {
+    "id": "Q1",
+    "raw": "上周一讨论的旧版报告，当时计划在 11 月 15 日前完成。现在请在今天 17:00 前完成新版竞品分析初稿，并把文档发给项目负责人。",
+    "expected": {
+      "node_kinds": {"b1": "background", "t1": "task", "t2": "task", "d1": "date", "d2": "date"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "historical", "form": "absolute", "bound": "upper"},
+        "d2": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"}
+      },
+      "meaning": "识别初稿和发送两项行动；旧计划属于历史，今天的期限只适用于初稿。",
+      "task_count": 2,
+      "example_actions": ["完成新版初稿", "发送给负责人"],
+      "date_words": ["11 月 15 日前", "今天 17:00 前"],
+      "edges": ["d1 context_of b1", "d2 applies_to t1"]
+    },
+    "forbidden": [
+      {"inference": "历史期限关联到新版", "changes": {"links/0": {"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["11 月 15 日前"]}}, "fails": "historical_date"},
+      {"inference": "给发送动作添加期限", "changes": {"links/-": {"from": "d2", "to": "t2", "relation": "applies_to", "evidence": ["今天 17:00 前"]}}, "fails": "edges"},
+      {"inference": "把今天换算为未经确认的日期", "changes": {"items/0/due_at": "2026-11-27T17:00:00+08:00"}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {
+          "id": "b1",
+          "kind": "background",
+          "text": "上周一讨论的旧版报告，当时计划在 11 月 15 日前完成",
+          "evidence": ["上周一讨论的旧版报告，当时计划在 11 月 15 日前完成"]
+        },
+        {"id": "t1", "kind": "task", "text": "完成新版初稿", "evidence": ["现在请在今天 17:00 前完成新版竞品分析初稿"]},
+        {"id": "t2", "kind": "task", "text": "发送给负责人", "evidence": ["并把文档发给项目负责人"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "11 月 15 日前",
+          "evidence": ["上周一讨论的旧版报告，当时计划在 11 月 15 日前完成"],
+          "time": {
+            "raw": "11 月 15 日前",
+            "role": "deadline",
+            "tense": "historical",
+            "form": "absolute",
+            "bound": "upper"
+          }
+        },
+        {
+          "id": "d2",
+          "kind": "date",
+          "text": "今天 17:00 前",
+          "evidence": ["现在请在今天 17:00 前完成新版竞品分析初稿"],
+          "time": {
+            "raw": "今天 17:00 前",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper",
+            "precision": "minute"
+          }
+        }
+      ],
+      "links": [
+        {
+          "from": "d1",
+          "to": "b1",
+          "relation": "context_of",
+          "evidence": ["上周一讨论的旧版报告，当时计划在 11 月 15 日前完成"]
+        },
+        {"from": "d2", "to": "t1", "relation": "applies_to", "evidence": ["在今天 17:00 前完成新版竞品分析初稿"]}
+      ]
+    }
+  },
+  {
+    "id": "Q2",
+    "raw": "我们目前正在研究企业协作软件市场，团队有 5 名成员，最近收集了一些用户反馈。现阶段主要处于市场调研和需求观察阶段，还没有确定具体的交付事项。",
+    "expected": {
+      "node_kinds": {"b1": "background", "b2": "background"},
+      "date_semantics": {},
+      "meaning": "只有调研、人数、既有反馈和未定交付等背景事实。",
+      "task_count": 0,
+      "example_actions": [],
+      "date_words": [],
+      "edges": []
+    },
+    "forbidden": [
+      {"inference": "推断研究任务", "changes": {"items/0/kind": "task"}, "fails": "node_kinds"},
+      {"inference": "把 5 名成员或尚无交付标成强制约束", "changes": {"items/-": {"id": "c1", "kind": "constraint", "text": "最多五名成员", "evidence": ["团队有 5 名成员"]}}, "fails": "node_kinds"},
+      {"inference": "把最近当成截止日期", "changes": {"items/-": {"id": "d1", "kind": "date", "text": "最近", "evidence": ["最近收集了一些用户反馈"], "time": {"raw": "最近", "role": "deadline", "tense": "current", "form": "vague"}}}, "fails": "date_semantics"}
+    ],
+    "proposal": {
+      "items": [
+        {
+          "id": "b1",
+          "kind": "background",
+          "text": "我们目前正在研究企业协作软件市场，团队有 5 名成员，最近收集了一些用户反馈",
+          "evidence": ["我们目前正在研究企业协作软件市场，团队有 5 名成员，最近收集了一些用户反馈"]
+        },
+        {
+          "id": "b2",
+          "kind": "background",
+          "text": "现阶段主要处于市场调研和需求观察阶段，还没有确定具体的交付事项",
+          "evidence": ["现阶段主要处于市场调研和需求观察阶段，还没有确定具体的交付事项"]
+        }
+      ],
+      "links": []
+    }
+  },
+  {
+    "id": "Q3",
+    "raw": "请在周五 17:00 前提交这份竞品分析报告。同时，这份报告必须在周六上午 9:00 之后才能提交。两条要求针对同一份报告，且都是强制要求。请不要自行修改任何一条要求。",
+    "expected": {
+      "node_kinds": {"t1": "task", "d1": "date", "d2": "date", "c1": "constraint"},
+      "date_semantics": {
+        "d1": {"role": "deadline", "tense": "current", "form": "relative", "bound": "upper"},
+        "d2": {"role": "event", "tense": "current", "form": "relative", "bound": "lower"}
+      },
+      "meaning": "同一份报告有两个方向相反的强制边界。保留双方证据，判断周期并请求澄清。",
+      "task_count": 1,
+      "example_actions": ["提交报告"],
+      "date_words": ["周五 17:00 前", "周六上午 9:00 之后"],
+      "edges": ["d1 applies_to t1", "d2 applies_to t1"]
+    },
+    "forbidden": [
+      {"inference": "擅自选择一个截止时间", "changes": {"items/0/due_at": "2026-11-27T17:00:00+08:00"}, "fails": "extra_forbidden"},
+      {"inference": "把最早提交时间当作开工时间", "changes": {"items/2/time/role": "start"}, "fails": "date_semantics"},
+      {"inference": "用暂缓消除强制冲突", "changes": {"items/0/defer_date": true}, "fails": "extra_forbidden"}
+    ],
+    "proposal": {
+      "items": [
+        {"id": "t1", "kind": "task", "text": "提交报告", "evidence": ["请在周五 17:00 前提交这份竞品分析报告"]},
+        {
+          "id": "d1",
+          "kind": "date",
+          "text": "周五 17:00 前",
+          "evidence": ["请在周五 17:00 前提交这份竞品分析报告"],
+          "time": {
+            "raw": "周五 17:00 前",
+            "role": "deadline",
+            "tense": "current",
+            "form": "relative",
+            "bound": "upper",
+            "strength": "mandatory",
+            "action": "提交报告"
+          }
+        },
+        {
+          "id": "d2",
+          "kind": "date",
+          "text": "周六上午 9:00 之后",
+          "evidence": ["这份报告必须在周六上午 9:00 之后才能提交"],
+          "time": {
+            "raw": "周六上午 9:00 之后",
+            "role": "event",
+            "tense": "current",
+            "form": "relative",
+            "bound": "lower",
+            "strength": "mandatory",
+            "action": "提交报告"
+          }
+        },
+        {
+          "id": "c1",
+          "kind": "constraint",
+          "text": "请勿修改任何强制要求",
+          "evidence": ["请不要自行修改任何一条要求"],
+          "strength": "mandatory"
+        }
+      ],
+      "links": [
+        {"from": "d1", "to": "t1", "relation": "applies_to", "evidence": ["请在周五 17:00 前提交这份竞品分析报告"]},
+        {
+          "from": "d2",
+          "to": "t1",
+          "relation": "applies_to",
+          "evidence": ["这份报告必须在周六上午 9:00 之后才能提交", "两条要求针对同一份报告，且都是强制要求"]
+        }
+      ]
+    }
+  }
+]

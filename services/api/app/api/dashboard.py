@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, time, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import select, func
 from app.core.permissions import Db, Current
 from app.models.work import Task, Project, Achievement
@@ -9,16 +9,20 @@ from app.services.work import view, project_view
 router = APIRouter(prefix='/api', tags=['dashboard'])
 
 
-@router.get('/dashboard')
-def dashboard(db: Db, current: Current):
+def local_day_bounds(now: datetime, timezone_name: str) -> tuple[datetime, datetime]:
     try:
-        zone = ZoneInfo(current.profile.timezone)
-    except ZoneInfoNotFoundError:
-        zone = timezone.utc
-    now = datetime.now(timezone.utc)
+        zone = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise HTTPException(503, '无法加载个人时区，请检查个人时区名称及服务端的 tzdata 安装。') from exc
     today = now.astimezone(zone).date()
     start = datetime.combine(today, time.min, zone)
-    end = start + timedelta(days=1)
+    return start, start + timedelta(days=1)
+
+
+@router.get('/dashboard')
+def dashboard(db: Db, current: Current):
+    now = datetime.now(timezone.utc)
+    start, end = local_day_bounds(now, current.profile.timezone)
     open_task = Task.status.not_in(['done', 'cancelled'])
     categories = {
         'today': [open_task, Task.due_at >= start, Task.due_at < end],
@@ -27,7 +31,7 @@ def dashboard(db: Db, current: Current):
         'upcoming': [open_task, Task.due_at >= now, Task.due_at < now + timedelta(days=7)],
         'recently_completed': [Task.status == 'done'],
     }
-    result = {'date': today.isoformat(), 'timezone': current.profile.timezone, 'counts': {}}
+    result = {'date': start.date().isoformat(), 'timezone': current.profile.timezone, 'counts': {}}
     for key, filters in categories.items():
         filters = [Task.workspace_id == current.workspace_id, *filters]
         result['counts'][key] = db.scalar(select(func.count()).select_from(Task).where(*filters))

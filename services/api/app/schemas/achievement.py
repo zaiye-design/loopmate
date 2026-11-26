@@ -2,9 +2,8 @@ from uuid import UUID
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, AwareDatetime, field_validator
 
-class AchievementInput(BaseModel):
+class AchievementFields(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
-    title: str = Field(min_length=1,max_length=200)
     description: str | None = Field(None,max_length=10000)
     project_id: UUID | None = None
     task_ids: list[UUID] = Field(default_factory=list,max_length=100)
@@ -29,3 +28,12 @@ class AchievementInput(BaseModel):
     @classmethod
     def unique_tasks(cls, values):
         return list(dict.fromkeys(values))
+
+
+class AchievementInput(AchievementFields):
+    title: str = Field(min_length=1, max_length=200)
+
+
+class AchievementUpdate(AchievementFields):
+    # The default only represents omission; supplied values must be non-empty strings.
+    title: str = Field(default_factory=str, min_length=1, max_length=200)

@@ -4,7 +4,6 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 const emails: string[] = [];
 const password = "E2E-only-" + randomUUID();
-const headers = { Origin: "http://localhost:3000", "X-LoopMate-Request": "1" };
 async function register(page: Page) {
   const email = "e2e-" + randomUUID() + "@loopmate.test";
   emails.push(email);
@@ -50,11 +49,12 @@ test.afterAll(() => {
   }
 });
 test("注册、项目与任务 CRUD、真实工作台、退出与持久登录", async ({
-  page,
+  page, baseURL,
 }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const email = await register(page);
+  const headers = { Origin: new URL("/", baseURL).origin, "X-LoopMate-Request": "1" };
   await page.getByRole("link", { name: "项目管理", exact: true }).click();
   await page.getByRole("button", { name: "新建项目", exact: true }).click();
   let modal = page.getByRole("dialog", { name: "新建项目" });

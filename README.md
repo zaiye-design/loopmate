@@ -1,89 +1,54 @@
 # LoopMate
 
-**AI 个人工作与成长操作系统**
+LoopMate 帮助个人把会议记录和工作消息整理成可执行任务，再把交付物归档为有依据的成果。**V3 投递候选版**的演示主线是从一段中文要求出发，展示一项任务为什么被创建、采用了哪条约束，以及谁确认了它。
 
-LoopMate 面向年轻职场人、应届毕业生及初级专业人士，帮助用户理解工作信息、推进任务执行、沉淀真实成果，并基于可追溯证据进行工作复盘与成长分析。
+[演示脚本与实测报告](docs/delivery/v3/acceptance.md) · [产品说明](docs/PRD/PRD-v1.0.md) · [架构、ER 与审核流程图](docs/delivery/v3/architecture.md)
 
-> 核心闭环：目标 → 任务 → 执行 → 交付 → 反馈 → 成长
+## 可演示的功能
 
-## 项目状态
+- 邮箱注册、登录与退出，每位用户拥有私人工作空间。
+- 项目、任务、工作台和成果档案。成果支持 STAR 字段、标签、关联任务、私有附件和最近确认记录。
+- 智能收件箱保存原文和提取版本，分别审核候选事项与关联。共享约束可独立采用，日期归属和具体时刻分别确认。创建后可从任务详情回到原文、引文及当时的审核记录。
+- 自动冲突检查针对同一任务的强制交付时间上下界。内容、保密、交付范围等非时间要求由用户对照原文审核。
+- AI Agent、成长分析、自动复盘和文件内容提取属于后续规划。
 
-- 当前阶段：用户系统、项目、任务、真实工作台、成果档案 V1 与文本智能收件箱
-- 产品目标：规划完整的 V0–V3 产品能力，并采用模块化方式逐步实现
-- 当前优先级：验证真实模型的提取质量，完善任务归档和证据定位
-- 仓库可见性：Private
+## 安装与启动
 
-## 核心产品模块（规划中）
+本地基线为 Python 3.12、PostgreSQL 17、Node.js 和 npm。以下 PowerShell 命令用于一套新建的本地演示环境。在项目根目录操作。已有配置时沿用现有文件。
 
-1. **工作台**：汇总项目、目标、任务、风险和近期成果。
-2. **AI 智能收件箱**：导入文本和文件，提取工作背景、目标、任务与时间信息。
-3. **项目与任务管理**：管理目标、项目、任务、依赖关系和进度。
-4. **AI Agent 中心**：通过定时、条件触发和多步骤工作流协助推进任务。
-5. **成果档案**：关联任务、交付物、原始要求和反馈，沉淀可追溯成果。
-6. **成长分析**：基于真实工作证据分析阶段进展、能力发展和改进方向。
-7. **日历与提醒**：管理截止日期、周期事项和后续跟进。
-8. **个人设置与集成**：管理个人资料、职业模板、权限和第三方连接。
-
-以上为产品规划，不代表所有功能已经实现。具体范围以 PRD 和后续验证结果为准。
-
-## 文档
-
-- [产品需求文档 PRD V1.0](docs/PRD/PRD-v1.0.md)
-- [竞品研究（2026-11）](docs/research/competitor-analysis-2026-11.md)
-- [开源项目调研与复用策略](docs/research/open-source-project-review.md)
-- [数据库设计 v0.1](docs/architecture/database-design-v0.1.md)
-- [技术架构建议 v0.1](docs/architecture/technical-architecture-v0.1.md)
-
-## 技术栈与规划
-
-已使用 Next.js、React、TypeScript、FastAPI、SQLAlchemy、Alembic 与 PostgreSQL。文本收件箱通过服务端 Chat Completions 接口调用配置的模型。Redis 和对象存储属于后续规划。
-
-- 前端：Next.js、React、TypeScript
-- 后端：Python、FastAPI
-- 数据库：PostgreSQL
-- 缓存与异步任务：Redis 及任务队列
-- 文件存储：S3 兼容对象存储
-- AI：通过模型适配层接入 DeepSeek 等模型
-- 开发协作：GitHub、Codex、Docker
-
-## 开发原则
-
-- 先验证用户问题，再决定功能优先级。
-- 统一设计核心数据模型，避免版本演进时推翻架构。
-- 模块化实现，逐项测试，不以“能运行”代替“可用”。
-- AI 结论应尽可能提供原始证据和不确定性说明。
-- 重要外部操作必须经过授权和必要的用户确认。
-- 不虚构用户成果、数据或能力评价。
-- 保护用户数据、凭据和隐私。
-
-## 项目文档结构
-
-```text
-loopmate/
-├── apps/web/                 # Next.js 页面、组件、features 与 Playwright 测试
-├── services/api/             # FastAPI、SQLAlchemy、Alembic 与 pytest
-├── docs/
-│   ├── PRD/
-│   ├── architecture/
-│   ├── research/
-│   ├── local-development.md
-│   └── phase-one-review.md
-├── docker-compose.yml
-├── .env.example
-├── .gitignore
-└── README.md
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+if (!(Test-Path apps/web/.env.local)) { Copy-Item apps/web/.env.example apps/web/.env.local }
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r services/api/requirements-lock.txt
+npm ci --prefix apps/web
 ```
 
-## 免责声明
+根目录 `.env` 中填写专用数据库的 `POSTGRES_DB`、`POSTGRES_USER`、`POSTGRES_PASSWORD`、`POSTGRES_HOST` 和 `POSTGRES_PORT`。仓库 Compose 使用回环端口 5432；已有实例占用该端口时，请为演示库单独映射端口，并同步修改 API 配置。将实际浏览器来源写入 `CORS_ORIGINS` 的 JSON 数组。前端的 `NEXT_PUBLIC_API_URL` 指向 API，例如 `http://127.0.0.1:8001`。
 
-LoopMate 处于分阶段开发中。PRD 描述的是完整规划；本轮实现范围与限制以交付报告和测试结果为准。
+真实提取另外需要服务端的 `AI_CHAT_URL`、`AI_MODEL` 和 `AI_API_KEY`。本轮验证使用 DeepSeek Chat Completions 和 `deepseek-flash`。用户点击提取时才发送原文。仅浏览项目或保存原文时可以留空模型配置。
 
-## 本地运行与实现范围
+```powershell
+# 仅适用于确认目标为新建演示库，且默认端口可用的环境
+docker compose up -d --wait
+Push-Location services/api
+..\..\.venv\Scripts\python -m alembic upgrade head
+..\..\.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8001
+```
 
-参见 [本地开发](docs/local-development.md)、[实施前审查与设计约定](docs/phase-one-review.md)。
+另开终端，从根目录运行 `npm --prefix apps/web run dev -- --hostname 127.0.0.1`，在浏览器打开 `http://127.0.0.1:3000`。模型或来源配置变化后重启 API。更多端口、PowerShell 与时区说明见[本地开发](docs/local-development.md)。
 
-当前已实现注册、登录、退出、私人工作空间，项目管理与归档，任务管理、搜索和筛选，以及真实数据库工作台。成果档案 V1 支持 CRUD、多任务关联、人工确认与私有附件；AI Agent、复杂自动化和成长分析未实现。
+## 测试
 
-成果档案 V1：见 [实施说明](docs/achievements-v1-design.md)。
+| 范围 | 目录和命令 | 条件 |
+|---|---|---|
+| V2 离线契约 | `services/api` 下 `python -m pytest -q tests/test_inbox_v2_contract.py` | 已安装锁定依赖、配置项可加载 |
+| 后端全量（契约另计） | `services/api` 下 `python -m pytest -q --ignore=tests/test_inbox_v2_contract.py` | 只在已核验身份且已迁移的独立测试库执行 |
+| 前端 | `apps/web` 下依次运行 `npm run lint`、`npm run build -- --webpack`、`npx tsc --noEmit` | 构建使用当前前端 API 地址 |
+| 收件箱浏览器回归 | `apps/web` 下 `npx playwright test inbox-v2.spec.ts` | Edge、隔离前后端、显式开启 E2E；模型替身和真实调用分开运行 |
 
-文本收件箱支持保存原文、提示重复输入、提取带引文的建议、修改与逐条接受或拒绝。接受候选任务后可从任务详情回看原文。模型配置和运行方式见[本地开发](docs/local-development.md)，功能核对与验证范围见[开发进度](docs/progress-20261122.md)。
+运行数据库测试前，在新终端完整覆盖五个 `POSTGRES_*` 参数，设置独立 `UPLOAD_ROOT`。从独立容器核对映射端口及 `pg_control_system().system_identifier`，再在应用连接中核对集群标识、库名、非超级用户角色和版本。将核对值提供给 `LOOPMATE_TEST_CLUSTER`、`LOOPMATE_TEST_DATABASE`；并发用例会实际提交测试记录。自动化测试使用隔离模型，清除真实模型凭据并将模型地址指向不可用的回环端口。日常库和生产库均不用于测试。[本次测试环境和浏览器演示步骤](docs/delivery/v3/acceptance.md)
+
+## 项目资料
+
+[竞品研究](docs/research/competitor-analysis-2026-11.md) · [开源项目调研](docs/research/open-source-project-review.md) · [原始架构方案](docs/architecture/technical-architecture-v0.1.md) · [成果档案说明](docs/achievements-v1-design.md) · [智能收件箱设计](docs/ai-inbox-v2-design.md)
