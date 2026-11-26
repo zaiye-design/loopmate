@@ -10,7 +10,7 @@ import { LegacyInboxDetail } from "./inbox-detail";
 import styles from "./v2-review.module.css";
 
 type State = "pending" | "accepted" | "rejected";
-type Evidence = { quote: string; spans: [number, number][] };
+type Evidence = { quote: string; spans: [number, number][]; version?: number; selected_span?: [number, number] };
 const kinds = {
   task: "候选任务",
   background: "背景",
@@ -68,6 +68,7 @@ type Edge = {
   evidence: Evidence[];
 };
 type Graph = {
+  raw_text: string;
   id: string;
   items: Item[];
   links: Edge[];
@@ -97,23 +98,44 @@ type Write = (suffix: string, body: object, method?: string) => Promise<void>;
 const title = (i: Item) => i.reviewed_text ?? i.proposal.text;
 const messages: Record<string, string> = {
   review_required: "请先审核适用于该任务的事实和关联。",
-  clarification_required: "时间要求仍待澄清，请核对原文及关联。",
+  clarification_required: "仍有待澄清的问题，请核对原文及关联。",
+  question_cycle: "疑问关联形成循环，请核对关联并在新提取版本中纠正。",
+  missing_evidence_audit: "缺少匹配的引文选择记录，请核对证据。",
+  missing_answer_audit: "缺少对应的答复审核记录，请核对证据。",
+  outside_delivery_window: "所选时间超出已确认的强制交付范围，请调整截止时间。",
   confirmed_time_required:
     "请明确确认具体截止时间，或对仅缺时刻的日期主动暂缓。",
+  date_link_review_required: "请先审核该日期与本任务的归属关联。",
   unassigned_date: "仍有日期未确认归属。",
+  stale_evidence_version: "引文位置已更新，请刷新后重新选择。",
   ambiguous_evidence: "引文存在多个位置，需先澄清出处。",
   confirm_distinct_task: "历史版本已有人工决定，请先确认这是独立新增事项。",
   historical_read_only: "该版本已归入历史，请打开最新版本。",
 };
-function EvidenceList({ parts }: { parts: Evidence[] }) {
+function EvidenceList({ parts, source, owner, write, disabled, state }: {
+  parts: Evidence[]; source: string[]; owner: string; write: Write; disabled: boolean; state: State;
+}) {
   return (
     <div className={styles.evidence}>
       {parts.map((p, i) => (
         <blockquote key={i}>
           {p.quote}
-          <small>
-            原文位置 {p.spans.map(([a, b]) => a + "–" + b).join("、")}
-          </small>
+          {p.spans.length === 1 ? <small>原文位置 {p.spans[0].join("–")}</small> : (
+            <details open>
+              <summary>{p.selected_span ? "已选原文位置 " + p.selected_span.join("–") : "引文重复，请核对原文位置"}</summary>
+              {p.spans.map(([start, end], n) => (
+                <div key={start} className={styles.occurrence}>
+                  <small>第 {n + 1} 处 · {start}–{end}</small>
+                  <span>{source.slice(Math.max(0, start - 18), start).join("")}<mark>{p.quote}</mark>{source.slice(end, end + 18).join("")}</span>
+                  {p.selected_span?.[0] === start ? <strong>已选</strong> : !disabled && (!p.selected_span || state === "pending") && (
+                    <Button variant="outline" onClick={() => write(owner + "/evidence", { index: i, start, end, expected_version: p.version ?? 0, operation_id: crypto.randomUUID() })}>
+                      选择第 {n + 1} 处
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </details>
+          )}
         </blockquote>
       ))}
     </div>
@@ -121,11 +143,13 @@ function EvidenceList({ parts }: { parts: Evidence[] }) {
 }
 function LinkRow({
   edge,
+  source,
   items,
   write,
   disabled,
 }: {
   edge: Edge;
+  source: string[];
   items: Map<string, Item>;
   write: Write;
   disabled: boolean;
@@ -141,7 +165,7 @@ function LinkRow({
       </div>
       <details>
         <summary>关联证据 · {states[edge.state]}</summary>
-        <EvidenceList parts={edge.evidence} />
+        <EvidenceList parts={edge.evidence} state={edge.state} source={source} owner={"/links/" + edge.id} write={write} disabled={disabled || edge.state === "rejected"} />
       </details>
       {edge.relation === "questions" && edge.state === "accepted" &&
         question.state === "accepted" && (
@@ -164,7 +188,7 @@ function LinkRow({
             <Button
               variant="outline"
               key={s}
-              disabled={disabled}
+              disabled={disabled || (s === "accepted" && edge.relation === "applies_to" && question.clarification?.state === "none_applicable")}
               onClick={() =>
                 write("/links/review", { link_id: edge.id, state: s })
               }
@@ -184,6 +208,8 @@ function Candidate({
   write,
   disabled,
   repeat,
+  hasAcceptedTarget,
+  source,
 }: {
   item: Item;
   edges: Edge[];
@@ -191,6 +217,8 @@ function Candidate({
   write: Write;
   disabled: boolean;
   repeat: boolean;
+  hasAcceptedTarget: boolean;
+  source: string[];
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(title(item));
@@ -207,7 +235,7 @@ function Candidate({
       e.state === "accepted" &&
       items.get(e.from_id)?.state === "accepted" &&
       items.get(e.from_id)?.proposal.time?.role === "deadline" &&
-      items.get(e.from_id)?.proposal.time?.bound !== "no_deadline",
+      !["no_deadline", "lower"].includes(items.get(e.from_id)?.proposal.time?.bound ?? ""),
   );
   const clock =
     clockEdges.length === 1
@@ -253,10 +281,11 @@ function Candidate({
           }
         </p>
       )}
-      <EvidenceList parts={item.evidence} />
+      <EvidenceList parts={item.evidence} state={item.state} source={source} owner={"/items/" + item.id} write={write} disabled={disabled || item.state === "rejected" || (item.kind === "task" && item.state === "accepted")} />
       {edges.map((e) => (
         <LinkRow
           key={e.id}
+          source={source}
           edge={e}
           items={items}
           write={write}
@@ -268,7 +297,7 @@ function Candidate({
           {issue.kind === "unassigned"
             ? "日期归属待确认"
             : issue.kind === "ambiguity"
-              ? "原文含待澄清信息"
+              ? (messages[issue.reason ?? ""] ?? "原文含待澄清信息")
               : issue.severity === "hard"
                 ? "强制时间冲突"
                 : "潜在时间冲突"}{" "}
@@ -450,7 +479,8 @@ function Candidate({
           查看任务 →
         </Link>
       )}
-      {item.kind === "date" &&
+      {issue?.state === "none_applicable" && <p>已确认不适用于本批次任何任务 · {issue.reason}</p>}
+      {item.kind === "date" && issue?.state !== "none_applicable" &&
         item.proposal.time?.tense !== "historical" &&
         item.state !== "rejected" &&
         !disabled && (
@@ -481,6 +511,18 @@ function Candidate({
             >
               添加待审核关联
             </Button>
+            {!hasAcceptedTarget && (
+              <div>
+                <label>
+                  均不适用的理由
+                  <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+                </label>
+                <Button variant="outline" disabled={!reason.trim()}
+                  onClick={() => write("/items/" + item.id + "/none-applicable", { reason: reason.trim() })}>
+                  确认不适用于任何候选任务
+                </Button>
+              </div>
+            )}
           </details>
         )}
     </article>
@@ -514,10 +556,12 @@ function Batch({
   if (!graph.data)
     return <ResourceState error={graph.error} retry={graph.refresh} />;
   const { items, links, history } = graph.data;
+  const source = Array.from(graph.data.raw_text);
   const byId = new Map(items.map((i) => [i.id, i]));
   return (
     <section aria-label="审核面板">
       <h2>提取结果</h2>
+      <p>系统核对同一任务的强制时间上下界。内容、保密和交付范围等要求是否矛盾，请结合原文审核。</p>
       {error && <p role="alert">{error}</p>}
       {historical && <p>历史版本 · 只读</p>}
       <div className={styles.columns}>
@@ -530,10 +574,12 @@ function Batch({
                 <Candidate
                   key={i.id + title(i)}
                   item={i}
+                  source={source}
                   items={byId}
                   edges={links.filter((e) => e.to_id === i.id)}
                   write={write}
                   disabled={historical || busy}
+                  hasAcceptedTarget={links.some((e) => e.from_id === i.id && e.relation === "applies_to" && e.state === "accepted")}
                   repeat={repeat}
                 />
               ))}
@@ -556,6 +602,8 @@ function Batch({
                 edit_text: "修改文本",
                 review_accepted: "接受候选或关联",
                 review_rejected: "拒绝候选或关联",
+                choose_evidence: "选择引文位置",
+                date_none_applicable: "确认日期均不适用",
                 defer_date: "暂缓具体时刻",
                 answer_question: "记录澄清答复",
               } as Record<string, string>

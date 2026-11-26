@@ -62,3 +62,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+.occurrence { display: grid; gap: .3rem; padding: .65rem 0; border-bottom: 1px solid var(--border); }
+.occurrence button { justify-self: start; }
+.occurrence mark { background: #e4f1ca; color: inherit; }

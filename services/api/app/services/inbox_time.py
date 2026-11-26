@@ -21,18 +21,34 @@ def boundary(raw):
     return ('instant', instant) if instant.tzinfo else None
 
 
+def date_excluded(fact):
+    return (fact.clarification or {}).get('state') == 'none_applicable'
+
+
+def question_answer(edge, items):
+    if edge.relation == 'questions' and edge.state == 'accepted' and items[edge.from_id].state == 'accepted':
+        return (items[edge.from_id].clarification or {}).get('answers', {}).get(str(edge.id))
+    return None
+
+
+def open_question(edge, items):
+    return (edge.relation == 'questions' and edge.state != 'rejected'
+            and items[edge.from_id].state != 'rejected' and not question_answer(edge, items))
+
+
 def window_issue(task_id, items, links):
     bounds = []
     for edge in links:
         if edge.to_id != task_id or edge.relation != 'applies_to' or edge.state == 'rejected':
             continue
         fact = items[edge.from_id]
+        if date_excluded(fact):
+            continue
         time = fact.proposal.get('time', {})
         if (fact.state != 'rejected' and time.get('strength') == 'mandatory'
                 and time.get('bound') in ('lower', 'upper') and time.get('role') != 'start'):
             bounds.append((edge, fact, time))
-    uncertain = {edge.to_id for edge in links if edge.relation == 'questions' and edge.state != 'rejected'
-                 and items[edge.from_id].state != 'rejected'}
+    uncertain = {edge.to_id for edge in links if open_question(edge, items)}
     potential = None
     for low, lf, lt in bounds:
         if lt['bound'] != 'lower':

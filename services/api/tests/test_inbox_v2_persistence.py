@@ -5,19 +5,23 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from queue import Queue
+from threading import Barrier
 from time import monotonic, sleep
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from sqlalchemy import delete, event, func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.core.database import SessionLocal, engine
-from app.core.permissions import Identity
+from app.core.permissions import Db, Identity, get_identity
 from app.models import AuditLog, AuthSession, CandidateItem, CandidateLink, ExtractionBatch, Profile, SourceItem, Task, TaskEvent
 from app.schemas.inbox_v2 import ConfirmTime, ItemDecision, LinkDecision
 from app.models import Workspace, WorkspaceMember
+from app.api.inbox_v2 import EvidenceChoice, choose_evidence
+from app.main import create_app
 from app.models.work import utcnow
 from app.services import inbox_v2 as inbox
 from conftest import register
@@ -292,7 +296,8 @@ def test_unassigned_explicit_none_and_competing_mandatory_windows(client, db, ca
             assert decide(db, user, batch, items['t2']).task_id is not None
 
 
-def test_concurrent_confirmation_waits_and_replays_one_task():
+@pytest.fixture
+def committed_workspace():
     # Two real commits are needed: opt in only after the runner has identified a disposable database.
     expected_db = os.environ.get('LOOPMATE_TEST_DATABASE')
     cluster = os.environ.get('LOOPMATE_TEST_CLUSTER')
@@ -312,6 +317,27 @@ def test_concurrent_confirmation_waits_and_replays_one_task():
         db.flush()
         db.add(WorkspaceMember(user_id=uid, workspace_id=wid, joined_at=now, role='owner'))
         db.flush()
+    try:
+        yield wid, identity
+    finally:
+        # Only the UUIDs created and committed by this test, in FK order.
+        with SessionLocal.begin() as db:
+            db.execute(delete(AuditLog).where(AuditLog.workspace_id == wid))
+            sources = select(SourceItem.id).where(SourceItem.workspace_id == wid)
+            batches = select(ExtractionBatch.id).where(ExtractionBatch.source_id.in_(sources))
+            db.execute(delete(CandidateLink).where(CandidateLink.batch_id.in_(batches)))
+            db.execute(delete(CandidateItem).where(CandidateItem.batch_id.in_(batches)))
+            db.execute(delete(ExtractionBatch).where(ExtractionBatch.source_id.in_(sources)))
+            db.execute(delete(Task).where(Task.workspace_id == wid))
+            db.execute(delete(SourceItem).where(SourceItem.workspace_id == wid))
+            db.execute(delete(WorkspaceMember).where(WorkspaceMember.workspace_id == wid))
+            db.execute(delete(Workspace).where(Workspace.id == wid))
+            db.execute(delete(Profile).where(Profile.id == uid))
+
+
+def test_concurrent_confirmation_waits_and_replays_one_task(committed_workspace):
+    wid, identity = committed_workspace
+    with SessionLocal.begin() as db:
         batch = publish(db, identity(db), 'F')
         bid, cid = batch.id, graph_ids(db, batch)[0]['t1']
     decision = ItemDecision(item_id=cid, state='accepted')
@@ -320,30 +346,133 @@ def test_concurrent_confirmation_waits_and_replays_one_task():
         with SessionLocal.begin() as db:
             waiting.put(db.scalar(select(func.pg_backend_pid())))
             return inbox.review_item(db, identity(db), bid, decision).task_id
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with SessionLocal.begin() as db:
+            task_id = inbox.review_item(db, identity(db), bid, decision).task_id
+            holder = db.scalar(select(func.pg_backend_pid()))
+            future = pool.submit(retry)
+            pid = waiting.get(timeout=5)
+            until = monotonic() + 2
+            while holder not in db.scalar(select(func.pg_blocking_pids(pid))):
+                assert monotonic() < until, 'concurrent reviewer did not wait on the transaction'
+                sleep(0.01)
+        assert future.result(timeout=5) == task_id
+    with SessionLocal.begin() as db:
+        assert db.scalars(select(Task.id).where(Task.workspace_id == wid)).all() == [task_id]
+        assert len(db.scalars(select(TaskEvent.id).where(TaskEvent.task_id == task_id)).all()) == 1
+        assert len(db.scalars(select(AuditLog.id).where(AuditLog.target_id == cid)).all()) == 1
+
+
+def test_concurrent_evidence_and_late_replay(committed_workspace):
+    wid, identity = committed_workspace
+    raw = '汇总。汇总。匿名。匿名。'
+    proposal = {
+        'items': [
+            {'id': 't', 'kind': 'task', 'text': '汇总', 'evidence': ['汇总']},
+            {'id': 'c', 'kind': 'constraint', 'text': '保持匿名', 'evidence': ['匿名。匿名。']},
+        ],
+        'links': [{'from': 'c', 'to': 't', 'relation': 'applies_to', 'evidence': ['匿名']}],
+    }
+    with SessionLocal.begin() as db:
+        batch = inbox.persist_extraction(db, identity(db), raw, json.dumps(proposal))
+        ids, (lid,) = graph_ids(db, batch)
+        bid, sid = batch.id, batch.source_id
+    base = f'/api/v2/inbox/{sid}/extractions/{bid}'
+    item_url = f'{base}/items/{ids["t"]}/evidence'
+    link_url = f'{base}/links/{lid}/evidence'
+    app = create_app()
+    origin = app.state.cors_origins[0]
+    headers = {'Origin': origin, 'X-LoopMate-Request': '1'}
+
+    def call(url, payload):
+        client = TestClient(app, base_url=origin, headers=headers)
+        try:
+            return client.post(url, json=payload)
+        finally:
+            client.close()
+
+    def payload(start, version):
+        return {'operation_id': str(uuid4()), 'expected_version': version, 'index': 0,
+                'start': start, 'end': start + 2}
+
+    def as_reviewer(db: Db):
+        return identity(db)
+
+    def race(*requests):
+        gate = Barrier(2)
+        sessions = Queue()
+
+        def concurrent_reviewer(db: Db):
+            sessions.put(db.scalar(select(func.pg_backend_pid())))
+            gate.wait(timeout=10)
+            return identity(db)
+
+        app.dependency_overrides[get_identity] = concurrent_reviewer
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(call, url, body) for url, body in requests]
+            responses = [f.result(timeout=20) for f in futures]
+        app.dependency_overrides[get_identity] = as_reviewer
+        assert sessions.get_nowait() != sessions.get_nowait()
+        return responses
+
+    first, second = payload(0, 0), payload(3, 0)
+    outcomes = race((item_url, first), (item_url, second))
+    assert sorted(r.status_code for r in outcomes) == [200, 409]
+    winner = next(body for body, response in zip([first, second], outcomes) if response.status_code == 200)
+    loser = next(r for r in outcomes if r.status_code == 409)
+    assert loser.json()['detail'] == 'stale_evidence_version'
+
+    # Different owners maintain independent versions, even in the same extraction.
+    item_change = payload(3 - winner['start'], 1)
+    link_first = payload(6, 0)
+    both = race((item_url, item_change), (link_url, link_first))
+    assert [r.status_code for r in both] == [200, 200]
+    link_change = payload(9, 1)
+    assert call(link_url, link_change).status_code == 200
+    for url, earlier, latest in [(item_url, winner, item_change), (link_url, link_first, link_change)]:
+        replay = call(url, earlier)
+        assert replay.status_code == 200
+        passage, = replay.json()['evidence']
+        assert passage['version'] == 2 and passage['selection_event_id'] == latest['operation_id']
+        assert passage['selected_span'] == [latest['start'], latest['end']]
+        mismatch = call(url, {**earlier, 'start': latest['start'], 'end': latest['end']})
+        assert (mismatch.status_code, mismatch.json()['detail']) == (409, 'operation_id_mismatch')
+    with SessionLocal.begin() as db:
+        audits = db.scalars(select(AuditLog.id).where(AuditLog.workspace_id == wid,
+                            AuditLog.action == 'choose_evidence')).all()
+        assert set(map(str, audits)) == {b['operation_id'] for b in [winner, item_change, link_first, link_change]}
+        user = identity(db)
+        batch = db.get(ExtractionBatch, bid)
+        decide(db, user, batch, ids['c'])
+        link(db, user, batch, lid)
+        confirmed = decide(db, user, batch, ids['t']).confirmation
+        for entry, op in [(confirmed['evidence'][0], item_change),
+                          (confirmed['adopted'][0]['link']['evidence'][0], link_change)]:
+            assert entry['version'] == 2 and entry['selection_event_id'] == op['operation_id']
+            assert entry['selected_span'] == [op['start'], op['end']]
+
+
+def test_evidence_audit_rolls_back_with_failed_selection(committed_workspace):
+    _, identity = committed_workspace
+    with SessionLocal.begin() as db:
+        batch = inbox.persist_extraction(db, identity(db), '汇总。汇总。', json.dumps({
+            'items': [{'id': 't', 'kind': 'task', 'text': '汇总', 'evidence': ['汇总']}], 'links': [],
+        }))
+        bid, sid, tid = batch.id, batch.source_id, graph_ids(db, batch)[0]['t']
+    choice = EvidenceChoice(operation_id=uuid4(), expected_version=0, index=0, start=3, end=5)
+
+    def fail_update(mapper, connection, target):
+        assert connection.scalar(select(AuditLog.id).where(AuditLog.id == choice.operation_id))
+        raise RuntimeError('injected candidate update failure')
+
+    event.listen(CandidateItem, 'before_update', fail_update)
     try:
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            with SessionLocal.begin() as db:
-                task_id = inbox.review_item(db, identity(db), bid, decision).task_id
-                holder = db.scalar(select(func.pg_backend_pid()))
-                future = pool.submit(retry)
-                pid = waiting.get(timeout=5)
-                until = monotonic() + 2
-                while holder not in db.scalar(select(func.pg_blocking_pids(pid))):
-                    assert monotonic() < until, 'concurrent reviewer did not wait on the transaction'
-                    sleep(0.01)
-            assert future.result(timeout=5) == task_id
-        with SessionLocal.begin() as db:
-            assert db.scalars(select(Task.id).where(Task.workspace_id == wid)).all() == [task_id]
-            assert len(db.scalars(select(TaskEvent.id).where(TaskEvent.task_id == task_id)).all()) == 1
-            assert len(db.scalars(select(AuditLog.id).where(AuditLog.target_id == cid)).all()) == 1
+        with SessionLocal() as db, pytest.raises(RuntimeError, match='injected candidate update failure'):
+            choose_evidence(sid, bid, 'items', tid, choice, db, identity(db))
     finally:
-        # Only the UUIDs created and committed by this test, in FK order.
-        with SessionLocal.begin() as db:
-            db.execute(delete(AuditLog).where(AuditLog.workspace_id == wid))
-            db.execute(delete(CandidateItem).where(CandidateItem.batch_id == bid))
-            db.execute(delete(ExtractionBatch).where(ExtractionBatch.id == bid))
-            db.execute(delete(Task).where(Task.workspace_id == wid))
-            db.execute(delete(SourceItem).where(SourceItem.workspace_id == wid))
-            db.execute(delete(WorkspaceMember).where(WorkspaceMember.workspace_id == wid))
-            db.execute(delete(Workspace).where(Workspace.id == wid))
-            db.execute(delete(Profile).where(Profile.id == uid))
+        event.remove(CandidateItem, 'before_update', fail_update)
+    with SessionLocal() as db:
+        assert db.get(AuditLog, choice.operation_id) is None
+        assert db.get(CandidateItem, tid).evidence[0].get('selected_span') is None
+        result = choose_evidence(sid, bid, 'items', tid, choice, db, identity(db))
+        assert result['evidence'][0]['version'] == 1

@@ -15,7 +15,7 @@ from app.models.work import AuditLog, utcnow
 from app.schemas.inbox_v2 import ConfirmTime, ItemDecision, LinkDecision
 from app.services.inbox_v2_validation import validate_extraction
 from app.services.work import record_change, view
-from app.services.inbox_time import boundary, window_issue, precision_only, permits_confirmation
+from app.services.inbox_time import boundary, window_issue, precision_only, permits_confirmation, date_excluded, question_answer
 
 
 def _member(db, current):
@@ -31,12 +31,19 @@ def _latest(db, source_id):
                      .order_by(ExtractionBatch.generation.desc()).limit(1))
 
 
+def extraction_evidence(passages):
+    # The model's publication carries all occurrences but no human choice.
+    return [{'quote': q['quote'], 'spans': q['spans'], 'needs_clarification': len(q['spans']) > 1}
+            for q in passages]
+
+
 def _matches_publication(db, batch, graph):
     items = _rows(db, CandidateItem, batch.id)
     if [r.proposal for r in items] != [r.proposal.model_dump(mode='json') for r in graph.items]:
         return False
     ids = {r.id: r.local_id for r in items}
-    persisted = [(ids[e.from_id], ids[e.to_id], e.relation, e.evidence)
+    persisted = [(ids[e.from_id], ids[e.to_id], e.relation,
+                  extraction_evidence(e.evidence))
                  for e in _rows(db, CandidateLink, batch.id)]
     return persisted == [(e.proposal.source, e.proposal.target, e.proposal.relation,
                           [q.model_dump(mode='json') for q in e.evidence]) for e in graph.links]
@@ -125,28 +132,102 @@ def read_extraction(db: Session, current: Identity, batch_id: UUID):
             'links': [view(row) for row in _rows(db, CandidateLink, batch.id)]}
 
 
-def question_answer(edge, items):
-    if edge.relation == 'questions':
-        return (items[edge.from_id].clarification or {}).get('answers', {}).get(str(edge.id))
-    return None
+def unresolved_dates(items, links):
+    """Return the dates whose ownership still needs a decision for each task."""
+    tasks = {i.id for i in items.values() if i.kind == 'task' and i.state != 'rejected'}
+    unresolved = {tid: [] for tid in tasks}
+    for fact in items.values():
+        if fact.kind != 'date' or fact.state == 'rejected' or date_excluded(fact):
+            continue
+        time = fact.proposal['time']
+        if time['tense'] == 'historical' or time['role'] not in ('deadline', 'unknown'):
+            continue
+        states = {e.to_id: e.state for e in links if e.from_id == fact.id
+                  and e.relation == 'applies_to' and e.to_id in tasks}
+        pending = {tid for tid, state in states.items() if state == 'pending'}
+        if 'accepted' not in states.values() and (not pending or 'rejected' in states.values()):
+            # An exclusion is local. If every target was rejected the source-wide
+            # decision still requires an explicit human confirmation.
+            pending.update(tasks.difference(states))
+            if not pending:
+                pending = tasks
+        for tid in pending:
+            unresolved[tid].append(str(fact.id))
+    return unresolved
+
+
+def accepted_qualifiers(items, links):
+    """Group reviewed qualifier edges by their constraint; task adoption is checked separately."""
+    qualifiers = {}
+    for edge in links:
+        if edge.relation == 'qualified_by' and edge.state == 'accepted' and items[edge.to_id].state == 'accepted':
+            qualifiers.setdefault(edge.from_id, []).append(edge)
+    return qualifiers
+
+
+def reviewed_questions(db, batch, task, items, links, qualifiers):
+    """Walk incoming questions once per target. Each answer belongs to a specific edge."""
+    roots = [task.id]
+    incoming = {}
+    for edge in links:
+        fact = items[edge.from_id]
+        if edge.state == 'rejected' or fact.state == 'rejected':
+            continue
+        if edge.relation == 'questions':
+            incoming.setdefault(edge.to_id, []).append(edge)
+        elif (edge.relation == 'applies_to' and edge.to_id == task.id and edge.state == fact.state == 'accepted'
+              and not date_excluded(fact)):
+            roots.append(fact.id)
+            roots.extend(q.to_id for q in qualifiers.get(fact.id, []))
+
+    active, visited = set(), set()
+    answers, issues = [], {}
+
+    def visit(target):
+        if target in active:
+            issues.setdefault('question_cycle', set()).add(str(target))
+            return
+        if target in visited:
+            return
+        active.add(target)
+        for edge in incoming.get(target, ()):
+            question = items[edge.from_id]
+            answer = question_answer(edge, items)
+            if not answer:
+                issues.setdefault('clarification_required', set()).add(str(question.id))
+            else:
+                try:
+                    evidence = answer_evidence(db, batch, edge, question, snapshot=True)
+                except HTTPException as error:
+                    if error.status_code != 409:
+                        raise
+                    issues.setdefault(error.detail, set()).add(str(question.id))
+                else:
+                    answers.append({**answer, **evidence})
+            if edge.state == question.state == 'accepted':
+                visit(question.id)
+        active.remove(target)
+        visited.add(target)
+
+    for root in roots:
+        visit(root)
+    if issues:
+        reason = 'question_cycle' if 'question_cycle' in issues else next(iter(issues))
+        return [], {'kind': 'ambiguity', 'reason': reason, 'fact_ids': sorted(issues[reason])}
+    return answers, None
 
 
 def _task_basis(db, batch, task, time_decision):
     """Only direct, individually adopted facts enter the task snapshot."""
     items = {item.id: item for item in _rows(db, CandidateItem, batch.id)}
     links = _rows(db, CandidateLink, batch.id)
-    questioned = {e.to_id for e in links if e.relation == 'questions' and e.state != 'rejected'
-                  and items[e.from_id].state != 'rejected' and not question_answer(e, items)}
-    qualifiers = {}
-    for edge in links:
-        if edge.relation == 'qualified_by' and edge.state == 'accepted' and items[edge.to_id].state == 'accepted':
-            qualifiers.setdefault(edge.from_id, []).append({'link': view(edge), 'fact': view(items[edge.to_id])})
-    connected = {link.from_id for link in links if link.relation == 'applies_to'}
-    for item in items.values():
-        if item.kind == 'date' and item.state != 'rejected' and item.id not in connected:
-            time = item.proposal['time']
-            if time['tense'] != 'historical' and time['role'] in ('deadline', 'unknown'):
-                raise HTTPException(409, 'unassigned_date')
+    qualifiers = accepted_qualifiers(items, links)
+    unresolved = unresolved_dates(items, links).get(task.id, [])
+    if unresolved:
+        if any(e.to_id == task.id and e.relation == 'applies_to' and e.state == 'pending'
+               and str(e.from_id) in unresolved for e in links):
+            raise HTTPException(409, 'date_link_review_required')
+        raise HTTPException(409, 'unassigned_date')
 
     adopted = []
     deadlines = []
@@ -154,22 +235,20 @@ def _task_basis(db, batch, task, time_decision):
         if link.to_id != task.id or link.state == 'rejected':
             continue
         fact = items[link.from_id]
-        if fact.state == 'rejected':
-            continue
-        if link.relation == 'questions':
-            if not question_answer(link, items):
-                raise HTTPException(409, 'clarification_required')
+        if fact.state == 'rejected' or date_excluded(fact):
             continue
         if link.relation != 'applies_to':
             continue
         if link.state != 'accepted' or fact.state != 'accepted':
             raise HTTPException(409, 'review_required')
-        if fact.id in questioned:
-            raise HTTPException(409, 'clarification_required')
-        if any(p['needs_clarification'] for p in fact.evidence + link.evidence):
+        adopted_qualifiers = [{'link': view(edge), 'fact': view(items[edge.to_id])}
+                              for edge in qualifiers.get(fact.id, [])]
+        qualifier_evidence = [q for pair in adopted_qualifiers
+                              for owner in pair.values() for q in owner['evidence']]
+        if unresolved_evidence(fact.evidence + link.evidence + qualifier_evidence):
             raise HTTPException(409, 'ambiguous_evidence')
         # Qualifiers preserve the reviewed context of a constraint, never a task time.
-        adopted.append({'link': view(link), 'fact': view(fact), 'qualifiers': qualifiers.get(fact.id, [])})
+        adopted.append({'link': view(link), 'fact': view(fact), 'qualifiers': adopted_qualifiers})
         if fact.kind == 'date':
             time = fact.proposal['time']
             if time['tense'] == 'historical':
@@ -177,6 +256,9 @@ def _task_basis(db, batch, task, time_decision):
             if time['role'] in ('deadline', 'unknown'):
                 deadlines.append((fact, link))
 
+    answers, issue = reviewed_questions(db, batch, task, items, links, qualifiers)
+    if issue:
+        raise HTTPException(409, issue['reason'])
     if window_issue(task.id, items, links):
         raise HTTPException(409, 'clarification_required')
     due_at = None
@@ -186,7 +268,10 @@ def _task_basis(db, batch, task, time_decision):
         if len(deadlines) > 1:
             for candidate, _ in deadlines:
                 t = candidate.proposal['time']
-                if (t['role'] != 'deadline' or t['tense'] != 'current' or t['bound'] != 'upper'
+                if t['strength'] == 'preference':
+                    continue
+                if (t['role'] != 'deadline' or t['tense'] != 'current' or t['bound'] not in ('upper', 'lower')
+                        or (t['bound'] == 'lower' and t['strength'] != 'mandatory')
                         or not boundary(t['raw'])):
                     raise HTTPException(409, 'clarification_required')
             if time_decision is None:
@@ -221,7 +306,7 @@ def _task_basis(db, batch, task, time_decision):
             due_at = time_decision.confirmed_time
             for pair in adopted:
                 bound = pair['fact']['proposal'].get('time')
-                if (bound and (bound['strength'] == 'mandatory' or (len(deadlines) > 1 and bound['role'] == 'deadline'))
+                if (bound and bound['strength'] == 'mandatory'
                         and bound['tense'] == 'current'
                         and bound['role'] != 'start' and bound['bound'] in ('upper', 'lower')
                         and not permits_confirmation(bound, due_at, zone, time_decision.reference_time)):
@@ -229,14 +314,64 @@ def _task_basis(db, batch, task, time_decision):
             deadline_status = 'specified'
     if time_decision is not None and due_at is None:
         raise HTTPException(422, 'invalid_time_target')
-    targets = {task.id, *(UUID(pair['fact']['id']) for pair in adopted)}
-    answers = [answer for edge in links if edge.to_id in targets and edge.state == 'accepted'
-               and (answer := question_answer(edge, items))]
     return adopted, deadline_status, due_at, answers
 
 
+def answer_evidence(db, batch, edge, question, *, snapshot=False):
+    """Freeze the evidence actually used now; the recorded answer remains immutable."""
+    if edge.state != 'accepted' or question.state != 'accepted':
+        raise HTTPException(409, 'clarification_required')
+    events = db.scalars(select(AuditLog).where(
+        AuditLog.target_id.in_([edge.id, question.id]), AuditLog.after_json['batch_id'].astext == str(batch.id),
+        AuditLog.after_json['source_id'].astext == str(batch.source_id)
+    ).order_by(AuditLog.created_at.desc(), AuditLog.id.desc())).all()
+    answer_event = next((e for e in events if e.action == 'answer_question' and e.target_id == edge.id
+                         and e.target_type == edge.__tablename__), None)
+    if snapshot and answer_event is None:
+        raise HTTPException(409, 'missing_answer_audit')
+
+    def evidence(owner):
+        frozen = []
+        if not owner.evidence:
+            raise HTTPException(409, 'ambiguous_evidence')
+        for index, q in enumerate(owner.evidence):
+            spans = q['spans']
+            span = q.get('selected_span') if len(spans) != 1 else spans[0]
+            if (not span or span not in spans or not 0 <= span[0] < span[1] <= len(batch.raw_text)
+                    or batch.raw_text[span[0]:span[1]] != q['quote']):
+                raise HTTPException(409, 'ambiguous_evidence')
+            audit = answer_event
+            if len(spans) > 1:
+                version = q.get('version', 0)
+                event_id = q.get('selection_event_id')
+                # Legacy, unversioned choices also have an audit event but no stored event ID.
+                if type(version) is not int or version < 0 or bool(event_id) != (version > 0):
+                    raise HTTPException(409, 'missing_evidence_audit')
+                audit = next((e for e in events if e.action == 'choose_evidence' and e.target_id == owner.id
+                              and e.after_json.get('index') == index and e.after_json.get('selected_span') == span
+                              and e.target_type == owner.__tablename__ and e.after_json.get('quote') == q['quote']
+                              and e.after_json.get('version', 0) == version
+                              and (not event_id or str(e.id) == event_id)), None)
+                if audit is None:
+                    raise HTTPException(409, 'missing_evidence_audit')
+            frozen.append({**q, 'selected_span': span, 'needs_clarification': False,
+                           'evidence_id': f'{owner.__tablename__}/{owner.id}/{index}',
+                           'version': q.get('version', 0), **({'audit_id': str(audit.id)} if audit else {})})
+        return frozen
+
+    result = {'evidence': evidence(edge), 'question_evidence': evidence(question)}
+    if snapshot:
+        result.update(snapshot_version=2, source_id=str(batch.source_id), batch_id=str(batch.id),
+                      generation=batch.generation, answer_event_id=str(answer_event.id))
+    return result
+
+
+def unresolved_evidence(passages):
+    return any(q['needs_clarification'] and not q.get('selected_span') for q in passages)
+
+
 def _confirm_task(db, current, batch, row, time_decision, distinct_task):
-    if any(p['needs_clarification'] for p in row.evidence):
+    if unresolved_evidence(row.evidence):
         raise HTTPException(409, 'ambiguous_evidence')
     if batch.generation > 1 and not distinct_task:
         prior = select(CandidateItem.id).join(ExtractionBatch).where(
@@ -281,6 +416,9 @@ def _decide(db, current, batch_id, model, target_id, state, time_decision=None, 
                 if original['time_decision'] != clock or original['distinct_task'] != distinct_task:
                     raise HTTPException(409, 'already_reviewed')
             return row
+        if (model is CandidateLink and state == 'accepted' and row.relation == 'applies_to'
+                and date_excluded(db.get(CandidateItem, row.from_id))):
+            raise HTTPException(409, '日期已确认不适用于本批次任务')
         if creating:
             _confirm_task(db, current, batch, row, time_decision, distinct_task)
         row.state = state

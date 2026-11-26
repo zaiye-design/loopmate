@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import DataError
+from sqlalchemy.dialects.postgresql import insert
 
 from app.core.config import get_settings
 from app.core.permissions import Current, Db
@@ -87,32 +88,33 @@ def scoped_batch(db, current, sid, bid, write=False):
     return row
 
 
-def task_issues(db, batch):
-    items = {r.id: r for r in service._rows(db, CandidateItem, batch.id)}
-    links = service._rows(db, CandidateLink, batch.id)
-    targeted = {e.from_id for e in links if e.relation == 'applies_to'}
-    unassigned = [str(i.id) for i in items.values() if i.kind == 'date' and i.state != 'rejected'
-                  and i.id not in targeted and i.proposal['time']['tense'] != 'historical'
-                  and i.proposal['time']['role'] in ('deadline', 'unknown')]
+def task_clarifications(db, batch, items, links):
+    unresolved = service.unresolved_dates(items, links)
+    qualifiers = service.accepted_qualifiers(items, links)
+    decisions = {}
     for task in items.values():
         if task.kind != 'task' or task.state != 'pending':
             continue
         issue = window_issue(task.id, items, links)
+        unassigned = unresolved[task.id]
         if not issue and unassigned:
             issue = {'kind': 'unassigned', 'fact_ids': unassigned}
-        if not issue:
-            affected = {task.id} | {e.from_id for e in links if e.to_id == task.id and e.relation == 'applies_to'
-                                    and e.state != 'rejected' and items[e.from_id].state != 'rejected'}
-            questions = [str(e.from_id) for e in links if e.relation == 'questions' and e.to_id in affected
-                         and e.state != 'rejected' and items[e.from_id].state != 'rejected'
-                         and not service.question_answer(e, items)]
-            if questions:
-                issue = {'kind': 'ambiguity', 'fact_ids': questions}
+        _, question_issue = service.reviewed_questions(db, batch, task, items, links, qualifiers)
+        if question_issue and (not issue or question_issue['reason'] == 'question_cycle'):
+            issue = question_issue
         old = task.clarification or {}
         if issue:
-            task.clarification = {'state': 'open', **issue}
+            decisions[task.id] = {'state': 'open', **issue}
         elif old.get('state') == 'open':
-            task.clarification = {**old, 'state': 'resolved'}
+            decisions[task.id] = {**old, 'state': 'resolved'}
+    return decisions
+
+
+def task_issues(db, batch):
+    items = {r.id: r for r in service._rows(db, CandidateItem, batch.id)}
+    links = service._rows(db, CandidateLink, batch.id)
+    for tid, decision in task_clarifications(db, batch, items, links).items():
+        items[tid].clarification = decision
     db.flush()
 
 
@@ -214,11 +216,19 @@ def extract(sid: UUID, body: Run, db: Db, current: Current):
 
 @router.get('/{sid}/extractions/{bid}')
 def graph(sid: UUID, bid: UUID, db: Db, current: Current):
-    scoped_batch(db, current, sid, bid)
-    result = service.read_extraction(db, current, bid)
-    for item in result['items']:
-        if item['kind'] == 'date':
-            item['precision_only'] = precision_only(item['proposal']['time'])
+    batch = scoped_batch(db, current, sid, bid)
+    items = {r.id: r for r in service._rows(db, CandidateItem, bid)}
+    links = service._rows(db, CandidateLink, bid)
+    # Recompute pending tasks on read so pre-fix batches need no data migration.
+    decisions = task_clarifications(db, batch, items, links) if service._latest(db, sid).id == bid else {}
+    result = {**view(batch), 'items': [], 'links': [view(e) for e in links]}
+    for row in items.values():
+        item = view(row)
+        if row.id in decisions:
+            item['clarification'] = decisions[row.id]
+        if row.kind == 'date':
+            item['precision_only'] = precision_only(row.proposal['time'])
+        result['items'].append(item)
     result['history'] = [view(a) for a in db.scalars(select(AuditLog).where(
         AuditLog.workspace_id == current.workspace_id, AuditLog.after_json['batch_id'].astext == str(bid)
     ).order_by(AuditLog.created_at, AuditLog.id))]
@@ -288,9 +298,10 @@ def answer_question(sid: UUID, bid: UUID, lid: UUID, body: Answer, db: Db, curre
         if previous['reason'] != body.reason:
             raise HTTPException(409, '此关联已有澄清答复')
         return previous
+    evidence = service.answer_evidence(db, batch, edge, fact)
     answer = {'reason': body.reason, 'link_id': str(lid), 'question_id': str(fact.id),
               'target_id': str(edge.to_id), 'actor': str(current.profile.id),
-              'evidence': edge.evidence, 'question_evidence': fact.evidence}
+              **evidence}
     fact.clarification = {'state': 'reviewed', 'answers': {**answers, str(lid): answer}}
     service._audit(db, current, batch, 'answer_question', edge, answer)
     task_issues(db, batch)
@@ -360,7 +371,7 @@ def propose_assignment(sid: UUID, bid: UUID, cid: UUID, body: Assign, db: Db, cu
     if not fact:
         raise HTTPException(404, '事实不存在')
     if (task.kind != 'task' or fact.kind != 'date' or fact.state == 'rejected'
-            or fact.proposal['time']['tense'] == 'historical'):
+            or service.date_excluded(fact) or fact.proposal['time']['tense'] == 'historical'):
         raise HTTPException(422, '日期或目标任务不可关联')
     links = service._rows(db, CandidateLink, bid)
     existing = next((e for e in links if e.from_id == cid and e.to_id == task.id and e.relation == 'applies_to'), None)
@@ -369,10 +380,99 @@ def propose_assignment(sid: UUID, bid: UUID, cid: UUID, body: Assign, db: Db, cu
             raise HTTPException(409, '该关联已经拒绝')
         return view(existing)
     edge = CandidateLink(from_id=cid, to_id=task.id, batch_id=bid, position=len(links),
-                         relation='applies_to', evidence=fact.evidence + task.evidence)
+                         relation='applies_to', evidence=service.extraction_evidence(fact.evidence + task.evidence))
     db.add(edge)
     db.flush()
     service._audit(db, current, batch, 'propose_assignment', edge, {'fact_id': str(cid), 'task_id': str(task.id)})
     task_issues(db, batch)
     db.commit()
     return view(edge)
+
+
+@router.post('/{sid}/extractions/{bid}/items/{cid}/none-applicable')
+def exclude_date(sid: UUID, bid: UUID, cid: UUID, body: Answer, db: Db, current: Current):
+    batch = scoped_batch(db, current, sid, bid, True)
+    fact = db.scalar(select(CandidateItem).where(CandidateItem.id == cid, CandidateItem.batch_id == bid))
+    if fact is None:
+        raise HTTPException(404, '日期不存在')
+    if fact.kind != 'date' or fact.proposal['time']['tense'] == 'historical' or fact.state == 'rejected':
+        raise HTTPException(409, '该事实不可确认日期归属')
+    if service.date_excluded(fact):
+        if fact.clarification['reason'] != body.reason:
+            raise HTTPException(409, '日期归属决定已记录')
+        return view(fact)
+    if db.scalar(select(CandidateLink.id).where(CandidateLink.batch_id == bid,
+                 CandidateLink.from_id == cid, CandidateLink.relation == 'applies_to',
+                 CandidateLink.state == 'accepted').limit(1)):
+        raise HTTPException(409, '该日期已有确认的任务关联')
+    decision = {'state': 'none_applicable', 'reason': body.reason, 'actor': str(current.profile.id),
+                'evidence': fact.evidence}
+    fact.clarification = decision
+    service._audit(db, current, batch, 'date_none_applicable', fact, decision)
+    db.flush()
+    task_issues(db, batch)
+    db.commit()
+    return view(fact)
+
+
+class EvidenceChoice(Body):
+    operation_id: UUID
+    expected_version: int = Field(ge=0, strict=True)
+    index: int = Field(ge=0, strict=True)
+    start: int = Field(ge=0, strict=True)
+    end: int = Field(gt=0, strict=True)
+
+
+@router.post('/{sid}/extractions/{bid}/{owners}/{oid}/evidence')
+def choose_evidence(sid: UUID, bid: UUID, owners: Literal['items', 'links'], oid: UUID,
+                    body: EvidenceChoice, db: Db, current: Current):
+    # Serialize the version check with all other reviews of this source.
+    batch = db.scalar(select(ExtractionBatch).join(SourceItem).where(
+        ExtractionBatch.id == bid, SourceItem.id == sid, SourceItem.workspace_id == current.workspace_id,
+        SourceItem.source_type == 'text').with_for_update(of=SourceItem))
+    if batch is None:
+        raise HTTPException(404, '来源或批次不存在')
+    model = CandidateItem if owners == 'items' else CandidateLink
+    row = db.scalar(select(model).where(model.batch_id == bid, model.id == oid)
+                    .execution_options(populate_existing=True))
+    if row is None:
+        raise HTTPException(404, '证据所属候选或关联不存在')
+    request = body.model_dump(mode='json')
+    existing = db.get(AuditLog, body.operation_id)
+    if existing is not None:
+        if (existing.action != 'choose_evidence' or existing.target_type != row.__tablename__
+                or existing.target_id != oid or existing.actor_id != current.profile.id
+                or existing.workspace_id != current.workspace_id
+                or (existing.after_json or {}).get('request') != request):
+            raise HTTPException(409, 'operation_id_mismatch')
+        return view(row)
+    if service._latest(db, sid).id != bid:
+        raise HTTPException(409, 'historical_read_only')
+    if body.index >= len(row.evidence):
+        raise HTTPException(422, '引文序号无效')
+    passage = row.evidence[body.index]
+    span = [body.start, body.end]
+    if (len(passage['spans']) < 2 or span not in passage['spans']
+            or body.end > len(batch.raw_text) or batch.raw_text[body.start:body.end] != passage['quote']):
+        raise HTTPException(422, '所选区间不是这段引文的匹配位置')
+    if passage.get('version', 0) != body.expected_version:
+        raise HTTPException(409, 'stale_evidence_version')
+    if (row.state == 'rejected' or (row.state == 'accepted' and passage.get('selected_span'))
+            or (owners == 'items' and row.kind == 'task' and row.state == 'accepted')):
+        raise HTTPException(409, '此引文位置已锁定')
+    version = body.expected_version + 1
+    event = {'source_id': str(sid), 'batch_id': str(bid), 'index': body.index, 'quote': passage['quote'],
+             'before': passage.get('selected_span'), 'selected_span': span, 'version': version, 'request': request}
+    # audit_logs.id is the database-enforced unique operation key, including across source locks.
+    recorded = db.scalar(insert(AuditLog).values(id=body.operation_id, workspace_id=current.workspace_id,
+                         actor_id=current.profile.id, target_type=row.__tablename__, target_id=oid,
+                         action='choose_evidence', after_json=event).on_conflict_do_nothing(
+                         index_elements=[AuditLog.id]).returning(AuditLog.id))
+    if recorded is None:
+        raise HTTPException(409, 'operation_id_mismatch')
+    passages = list(row.evidence)
+    passages[body.index] = {**passage, 'selected_span': span, 'needs_clarification': False,
+                            'version': version, 'selection_event_id': str(recorded)}
+    row.evidence = passages
+    db.commit()
+    return view(row)
